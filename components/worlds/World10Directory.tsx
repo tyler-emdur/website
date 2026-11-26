@@ -272,34 +272,49 @@ function FocusedCard({ entry }: { entry: typeof CATALOGUE[number] }) {
 
 function Grid({ onPick }: { onPick: (i: number) => void }) {
   return (
+    // Two things were wrong here. `paddingTop`/`paddingBottom` were dead —
+    // the `padding` shorthand below them overrode both — and, more visibly,
+    // a grid container with a fixed height defaults to `align-content:
+    // stretch`, so the two rows of twelve stretched to fill 800px while the
+    // cells kept `aspect-ratio: 1`. The result was a row of eight, a hundred
+    // and fifty pixels of nothing, and a row of four adrift at the bottom
+    // left, which read as a broken page rather than a shelf.
+    //
+    // `align-content: start` packs the rows. The width cap turns twelve
+    // objects into a deliberate 4×3 block instead of however many columns
+    // happen to fit the monitor — a catalogue is a shape, not a wrap.
     <div style={{
-      position: 'fixed', inset: 0, paddingTop: 90, paddingBottom: 60,
-      overflowY: 'auto', display: 'grid',
-      gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))',
-      gap: 2, padding: '90px 24px 60px',
+      position: 'fixed', inset: 0, overflowY: 'auto',
+      padding: '90px 24px 60px',
     }}>
-      {CATALOGUE.map((item, i) => (
-        <button
-          key={item.id}
-          onClick={() => onPick(i)}
-          style={{
-            aspectRatio: '1', background: 'rgba(255,255,255,0.02)',
-            border: '1px solid rgba(255,255,255,0.06)', cursor: 'pointer',
-            display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-            gap: 10, padding: 14, color: '#fff',
-          }}
-        >
-          <div style={{ width: '48%', aspectRatio: '1' }}>
-            <Sigil seed={item.id} />
-          </div>
-          <div style={{
-            fontSize: 9, letterSpacing: '0.06em', color: 'rgba(255,255,255,0.4)',
-            textAlign: 'center', lineHeight: 1.5,
-          }}>
-            {item.repos[0]}
-          </div>
-        </button>
-      ))}
+      <div style={{
+        display: 'grid', alignContent: 'start',
+        gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))',
+        gap: 2, maxWidth: 760, margin: '0 auto',
+      }}>
+        {CATALOGUE.map((item, i) => (
+          <button
+            key={item.id}
+            onClick={() => onPick(i)}
+            style={{
+              aspectRatio: '1', background: 'rgba(255,255,255,0.02)',
+              border: '1px solid rgba(255,255,255,0.06)', cursor: 'pointer',
+              display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
+              gap: 10, padding: 14, color: '#fff',
+            }}
+          >
+            <div style={{ width: '48%', aspectRatio: '1' }}>
+              <Sigil seed={item.id} />
+            </div>
+            <div style={{
+              fontSize: 9, letterSpacing: '0.06em', color: 'rgba(255,255,255,0.4)',
+              textAlign: 'center', lineHeight: 1.5,
+            }}>
+              {item.repos[0]}
+            </div>
+          </button>
+        ))}
+      </div>
     </div>
   )
 }

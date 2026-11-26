@@ -4,6 +4,7 @@ import HomeButton from './HomeButton'
 import BroadcastScreen from './broadcast/BroadcastScreen'
 import { CHANNELS, DEFAULT_CHANNEL_ID } from '@/lib/broadcast/channels'
 import type { ChannelStatus } from '@/app/api/broadcast/route'
+import { HINT_COLOR, HINT_SIZE } from '@/lib/legibility'
 
 // A distinct ambient glow per channel slot — purely cosmetic, gives each number its own identity.
 const SLOT_GLOW = [
@@ -597,8 +598,8 @@ export default function World3Broadcast() {
               {!soundOn && (
                 <div style={{
                   position:'absolute', bottom:6, left:0, right:0, zIndex:8,
-                  textAlign:'center', fontFamily:'monospace', fontSize:'clamp(6px,0.85vw,8px)',
-                  color:'rgba(255,255,255,0.3)', letterSpacing:'0.1em',
+                  textAlign:'center', fontFamily:'monospace', fontSize:`clamp(${HINT_SIZE}px,0.85vw,10px)`,
+                  color:HINT_COLOR, letterSpacing:'0.1em',
                 }}>
                   CLICK SCREEN FOR SOUND
                 </div>
@@ -665,7 +666,7 @@ export default function World3Broadcast() {
 
         <div style={{
           position:'fixed', bottom:22, left:'50%', transform:'translateX(-50%)',
-          fontFamily:'monospace', fontSize:8, color:'rgba(255,255,200,0.14)',
+          fontFamily:'monospace', fontSize:HINT_SIZE, color:HINT_COLOR,
           letterSpacing:'0.12em',
         }}>↑ ↓  or  ▲ ▼  to change channel</div>
       </div>

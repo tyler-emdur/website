@@ -1,6 +1,7 @@
 'use client'
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { useWorldStore, WorldId } from '@/lib/world-store'
+import { WORLD_ROUTES } from '@/lib/worlds'
 import { IDENTITY, MAILTO } from '@/lib/identity'
 import { useSiteCommits } from '@/hooks/use-site-commits'
 import { useEnvironment } from '@/lib/environment'
@@ -24,18 +25,32 @@ const img = (name: string) => `/retro/${name}.svg`
 // mid-word or wrap onto a second line and cover the thumbnail.
 interface WorldItem { id: number; name: string; short: string; bg: string; ac: string }
 
-const ALL_WORLDS: WorldItem[] = [
-  { id: 0, name: 'Surface', short: 'Surface', bg: '#000022', ac: '#00ff88' },
-  { id: 1, name: 'Universe', short: 'Universe', bg: '#0d001a', ac: '#ff00aa' },
-  { id: 2, name: 'Boulder Explorer', short: 'Boulder', bg: '#03040d', ac: '#5ecbe0' },
-  { id: 3, name: 'Broadcast', short: 'KWND', bg: '#220022', ac: '#ff55ff' },
-  { id: 5, name: 'The Machine', short: 'Machine', bg: '#0a0e14', ac: '#5ecbe0' },
-  { id: 6, name: 'Garage', short: 'Garage', bg: '#0a0e14', ac: '#ffb347' },
-  { id: 7, name: 'Contact', short: 'Contact', bg: '#220044', ac: '#aa55ff' },
-  { id: 8, name: 'Departures', short: 'Depart', bg: '#0a0906', ac: '#ffd666' },
-  { id: 9, name: 'Answering Machine', short: 'Tape', bg: '#0c0805', ac: '#ff4433' },
-  { id: 14, name: 'Warehouse 14', short: 'Costco', bg: '#0b0b10', ac: '#F472B6' },
-]
+// Which worlds exist is not Surface's business to know — `lib/worlds.ts` owns
+// that, the same way `lib/identity.ts` owns who runs the place. This file used
+// to keep its own copy of the list, and the copy drifted: World 10 was never
+// added to it, so the front door advertised "10 worlds" in four places while
+// the rest of the site said eleven, and the Directory had no tile at all.
+// Surface still owns its *palette* — the background and accent are this world's
+// dialect for the others, not a fact about them.
+const SKIN: Record<number, { short: string; bg: string; ac: string }> = {
+  0:  { short: 'Surface',  bg: '#000022', ac: '#00ff88' },
+  1:  { short: 'Universe', bg: '#0d001a', ac: '#ff00aa' },
+  2:  { short: 'Boulder',  bg: '#03040d', ac: '#5ecbe0' },
+  3:  { short: 'KWND',     bg: '#220022', ac: '#ff55ff' },
+  5:  { short: 'Machine',  bg: '#0a0e14', ac: '#5ecbe0' },
+  6:  { short: 'Garage',   bg: '#0a0e14', ac: '#ffb347' },
+  7:  { short: 'Contact',  bg: '#220044', ac: '#aa55ff' },
+  8:  { short: 'Depart',   bg: '#0a0906', ac: '#ffd666' },
+  9:  { short: 'Tape',     bg: '#0c0805', ac: '#ff4433' },
+  10: { short: 'Built',    bg: '#0a0a09', ac: '#c9be9e' },
+  14: { short: 'Costco',   bg: '#0b0b10', ac: '#F472B6' },
+}
+
+const ALL_WORLDS: WorldItem[] = WORLD_ROUTES.map(w => ({
+  id: w.id,
+  name: w.title,
+  ...SKIN[w.id],
+}))
 
 function PanelHeader({ label, style }: { label: string; style?: React.CSSProperties }) {
   return (
@@ -219,6 +234,46 @@ function WorldThumbnail({ world, onClick }: { world: WorldItem; onClick: () => v
           }
           cx.globalAlpha = Math.sin(t * 4) > 0 ? 1 : 0.15
           cx.beginPath(); cx.arc(70, 8, 2.5, 0, Math.PI * 2); cx.fill()
+          break
+        }
+        case 10: { // the directory: a specimen mark draws itself, then gets struck
+          // 6s loop — 0..0.55 draw the seal, 0.55..0.75 hold, 0.75..1 strike it
+          const L = (t % 6) / 6
+          const sides = 5
+          const pts: [number, number][] = []
+          for (let i = 0; i < sides; i++) {
+            const a = -Math.PI / 2 + (i / sides) * Math.PI * 2
+            pts.push([40 + Math.cos(a) * 15, 30 + Math.sin(a) * 15])
+          }
+          const drawn = Math.min(1, L / 0.55) * sides
+          cx.globalAlpha = 0.85
+          cx.strokeStyle = ac
+          cx.lineWidth = 1
+          cx.beginPath()
+          cx.moveTo(pts[0][0], pts[0][1])
+          for (let i = 1; i <= Math.floor(drawn); i++) cx.lineTo(pts[i % sides][0], pts[i % sides][1])
+          const f = drawn % 1
+          if (f > 0 && Math.floor(drawn) < sides) {
+            const a = pts[Math.floor(drawn) % sides], b = pts[(Math.floor(drawn) + 1) % sides]
+            cx.lineTo(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f)
+          }
+          cx.stroke()
+          cx.globalAlpha = 0.5
+          cx.beginPath(); cx.arc(40, 30, 21, 0, Math.PI * 2 * Math.min(1, L / 0.55)); cx.stroke()
+          cx.globalAlpha = 0.9
+          cx.fillStyle = ac
+          cx.beginPath(); cx.arc(40, 30, 1.4, 0, Math.PI * 2); cx.fill()
+          if (L > 0.75) { // never shipped
+            const s = (L - 0.75) / 0.25
+            cx.globalAlpha = 0.95
+            cx.strokeStyle = '#b4342a'
+            cx.lineWidth = 1.5
+            cx.beginPath()
+            cx.moveTo(14, 12)
+            cx.lineTo(14 + 52 * s, 12 + 36 * s)
+            cx.stroke()
+          }
+          cx.lineWidth = 1
           break
         }
         case 14: { // aisle: the corridor, receding, lights failing

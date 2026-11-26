@@ -123,19 +123,24 @@ function longestInBoundsRun(points: [number, number][], radius: number): [number
 }
 
 async function fetchAllActivities(token: string): Promise<RawActivity[]> {
-  const all: RawActivity[] = []
-  for (let page = 1; page <= MAX_PAGES; page++) {
-    const res = await fetch(
-      `https://www.strava.com/api/v3/athlete/activities?per_page=100&page=${page}`,
-      { headers: { Authorization: `Bearer ${token}` }, next: { revalidate: 21600 } } // 6h
+  // All six pages at once. Sequentially this was the single slowest thing on
+  // the site — six round trips to Strava plus the token refresh in front of
+  // them, measured at 20.7s cold, which is 20.7s of staring at an unpainted
+  // terrain mesh. The early-break on a short page is what the sequential
+  // version bought and it isn't worth a round trip each: the ceiling is six
+  // pages either way, and in parallel six costs about what one did.
+  const pages = await Promise.all(
+    Array.from({ length: MAX_PAGES }, (_, i) =>
+      fetch(
+        `https://www.strava.com/api/v3/athlete/activities?per_page=100&page=${i + 1}`,
+        { headers: { Authorization: `Bearer ${token}` }, next: { revalidate: 21600 } } // 6h
+      )
+        .then(res => (res.ok ? res.json() as Promise<RawActivity[]> : []))
+        .catch(() => [] as RawActivity[])
     )
-    if (!res.ok) break
-    const batch: RawActivity[] = await res.json()
-    if (batch.length === 0) break
-    all.push(...batch)
-    if (batch.length < 100) break
-  }
-  return all
+  )
+  // Pages stay in order so `mostRecent` still reads off the newest activity.
+  return pages.flat()
 }
 
 // Route-level cache: without this every visitor pays for the OAuth token
@@ -184,8 +189,16 @@ const getStravaPayload = unstable_cache(async () => {
         type,
         name: a.name,
         date: a.start_date.split('T')[0],
-        distanceMi: a.distance / 1609.34,
-        points,
+        distanceMi: Math.round((a.distance / 1609.34) * 100) / 100,
+        // One world unit is 80 m and the dots are resampled 1.5 units (120 m)
+        // apart, so two decimals is 0.8 m of precision on a point that is
+        // already an approximation of a 120 m stride. Full float precision was
+        // shipping ~17 characters per coordinate for sub-millimetre accuracy on
+        // a GPS trace, and it was most of a 1.26 MB payload.
+        points: points.map(([x, z]) => [
+          Math.round(x * 100) / 100,
+          Math.round(z * 100) / 100,
+        ] as [number, number]),
       })
 
       totalDistanceMi += a.distance / 1609.34
@@ -209,9 +222,19 @@ const getStravaPayload = unstable_cache(async () => {
     }
 }, ['strava-payload-v1'], { revalidate: 21600 }) // 6h, matches the upstream fetch cache
 
+// `stale-while-revalidate` is the half of this that `unstable_cache` can't do.
+// The in-process cache still expires every six hours, and whoever arrives in
+// the moment after it does used to pay the full upstream cost with the world
+// held blank in front of them. With this, the edge hands that visitor the
+// six-hour-old trace immediately — which is a trace of runs that already
+// happened, so being six hours stale costs nothing — and refreshes behind them.
+const CACHE_HEADER = 's-maxage=21600, stale-while-revalidate=86400'
+
 export async function GET() {
   try {
-    return NextResponse.json(await getStravaPayload())
+    return NextResponse.json(await getStravaPayload(), {
+      headers: { 'Cache-Control': CACHE_HEADER },
+    })
   } catch (e) {
     return NextResponse.json({ configured: false, error: String(e), activities: [], stats: null }, { status: 200 })
   }

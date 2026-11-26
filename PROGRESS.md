@@ -1222,3 +1222,151 @@ Explorer, still — seven entries now.
 Risk:
 Low. No routing or data touched. The widest surface is World 5's three icon
 render sites, all walked by hand at desktop and phone width.
+
+---
+
+## 2026-11-25 — A run-through, and the six things it found
+
+Objective:
+A browser pass over all eleven worlds on a production build, then fix what it
+turned up. P5's contrast floor and P5's "navigable" item; P4 cleanup; one
+duplicate source of truth; one 20-second first impression.
+
+Why:
+The site has never been walked end to end in one sitting on a real build, and
+the things that pass a file-by-file read fail a visit. Four of the six below
+are invisible from the source and only show up when you are the visitor.
+
+**What the walk found.**
+
+**1. `/map` opened with twenty seconds of nothing.** Measured by `curl`, not a
+screenshot: `/api/strava` cold was **20.7s and 1.26 MB**. Six Strava pages
+fetched *sequentially* behind an OAuth refresh, then cached six hours — so the
+cost was real but rare, which is the worst shape a cost can have. Every six
+hours one visitor arrives at an unpainted terrain mesh and reads `READING THE
+TRACE..` until they leave. The three fixes are independent: the six pages now
+go out together (the early-break on a short page was what sequential bought,
+and it is not worth a round trip each); the route sends
+`stale-while-revalidate`, so the edge hands over the six-hour-old trace
+instantly and refreshes behind the visitor — a trace of runs that already
+happened does not get worse with age; and the coordinates round to two
+decimals. One world unit is 80 m and the dots are resampled 120 m apart, so
+full float precision was shipping sub-millimetre accuracy on a GPS
+approximation. **20.7s → 5.8s, 1,257,620 → 488,860 bytes, same 372 activities,
+same 2,409 mi, same 120,997 ft.**
+
+**2. The front door was missing a world and said so four times.**
+`World0Surface.tsx` held a second hardcoded copy of the world list, and the
+copy had drifted: World 10 was never added to it. Surface printed
+`ALL_WORLDS.length` in the marquee, the hero, the about panel and the strip
+header — "10 worlds", four times, while Contact said `ELEVEN WORLDS` and
+`lib/environment.ts` opens "One sky over eleven worlds". The Directory had no
+tile at all, so the one world that is nothing but honest writing was
+unreachable from the front page. The list now derives from `WORLD_ROUTES`.
+Surface keeps its *palette* — the background and accent are its dialect for
+the other worlds, not a fact about them — in a `SKIN` map beside it.
+
+**3. The hub gave the Machine fourteen doors and Departures one.** Counted:
+`worldId: 5` appeared 14 times and `worldId: 2` ten, out of 39. A wanderer who
+never finds the 8px `GATES ?` button hits those two worlds 24 times in 39.
+Warehouse 14 had two. The first instinct — relabel some of them — was wrong:
+every Machine object names a real file on the machine (`ParticleFlow.EXE`,
+`css-only-solar-system.html`, `unfinished-chess-engine`, all of them really in
+`EXPERIMENTS`), so retargeting would have made true descriptions false. The
+Machine *earns* thirteen. What it does not earn is the fourteenth, `idx-loop`,
+whose description was the confession `Back into the machine, through a
+different door`. It now goes to world 7 — the machine's own README says this
+site is served out of a closet, and world 7 is that closet, down to the shelf
+the 486 is on. A redundant door became a connection the fiction had already
+made and never walked. Three new objects besides, each stating something true
+about where it goes: the Directory gets one in ARCHIVES (`OLD FILES` is the
+right sector for twelve repositories that stopped), Departures gets one in
+EXPLORE, and — the one worth keeping — one in `forgotten`, which had three
+objects and no exit. The cameras that still answer and have not moved in
+months are the only genuinely unlisted thing on the site; SECTOR 06-∅ ·
+UNLISTED is where they belong. **14/10/1/1 → 13/10/3/3**, every world but the
+front door and the one that was never built now has at least two.
+
+**4. The contrast floor was worse than P5 recorded.** PLAN said interaction
+copy sat at 0.2–0.3. Read out of the live DOM: `PRESS \` TO OPEN TERMINAL` at
+**0.06 alpha, 7px** — the only string in the universe that mentions the
+terminal exists, and at 0.06 on black it does not exist; `[ drag map to pan …
+]` at 0.18/7px; `↑ ↓ to change channel` at 0.14/8px; `CLICK SCREEN FOR SOUND`
+at 0.30/8px. `lib/legibility.ts` now holds the distinction the site kept
+failing to make — *atmosphere* may sit at 0.22 and should, *instruction* may
+not — and six hints across four worlds moved to 0.55/9px. Deliberately not a
+component: eleven worlds have eleven typographic dialects and a shared
+`<Hint>` would flatten them. What they share is the floor. **Closes P5's
+contrast item.**
+
+**5. The only 2026 object in World 5 was the way out of it.** A translucent
+blurred pill on a 1994 teal desktop, three pixels above a Start bar it should
+have been inside. `HomeButton` takes a `skin` now; the gesture is identical
+everywhere — bottom left, same words, same fold portal — and world 5 draws it
+out of the same two-pixel outset border as everything else, in the taskbar
+next to Start. The boot and shutdown screens have no taskbar, so they keep the
+standard button: ten seconds of BIOS with no exit is a trap.
+
+**6. The Directory's grid looked broken.** A row of eight, 150px of nothing, a
+row of four adrift at the bottom left. A grid container with a fixed height
+defaults to `align-content: stretch`, so the rows stretched to fill 800px
+while the cells held `aspect-ratio: 1`. `align-content: start` packs them, and
+a width cap turns twelve objects into a deliberate 4×3 block instead of
+however many columns fit the monitor — a catalogue is a shape, not a wrap.
+(`paddingTop`/`paddingBottom` were dead there too, overridden by the `padding`
+shorthand two lines below them.)
+
+**The detail.** The new W10 tile on Surface is a specimen mark drawing itself
+on a six-second loop — polygon, ring, centre dot — and then, for the last
+quarter of it, a red line struck diagonally through the whole thing. Built,
+never shipped.
+
+Verification:
+`tsc --noEmit` clean. `next build` 18/18, shared JS unchanged at 103 kB. Twelve
+routes 200, three aliases 307 to the right places. Strava timing and payload
+measured by `curl` before and after and the stats diffed field by field. The
+W10 thumbnail checked by sampling its canvas for 70 frames — sigil present in
+69, red strike in 14, matching the designed quarter of the loop. Hub hints
+re-read out of the DOM at 0.55/9px with 3px clearance between them. Machine
+taskbar exit clicked through to the hub in a real window; Directory grid and
+Surface strip confirmed by eye. Universe object ids and positions checked for
+collisions — none new.
+
+Discovered:
+1. **A cost that is rare is not a cost that is small.** The Strava route was
+   "cached", and cached is what made it invisible: 20.7s that only one visitor
+   in six hours pays never shows up in your own browsing, because you are
+   never that visitor. Time the cold path deliberately, or you will never see
+   it.
+2. **A second copy of a list does not drift loudly.** The Surface world list
+   was wrong for as long as World 10 has existed and nothing broke, because a
+   missing array entry renders as a slightly shorter row and a number that is
+   off by one. The convention in `CLAUDE.md` exists for exactly this and the
+   violation was three years of muscle memory, not a decision.
+3. **An imbalance can be honest.** The instinct on finding 14 doors to one
+   world was to spread them. Reading the descriptions first is what stopped
+   it: they were true, and the fix was doors for the starved worlds, not lies
+   about the popular one. Check whether a lopsided number is earned before
+   flattening it.
+4. **Mobile is still unverified and that is not the same as fine.** Chrome
+   refused to resize the window for the whole session. From the source: eight
+   of eleven worlds contain zero media queries and zero touch branches, and
+   Departures is a fixed seven-column table. Needs a real phone.
+
+Next:
+The Garage. `lib/environment.ts` reaches it, but only as two clock strings —
+`env.clock` and `env.meridiem`. `env.daylight`, `env.isDark` and `env.phase`
+are never read, so it renders midnight lighting at midday under a header that
+prints the real hour: the clock exposes the contradiction instead of resolving
+it. PLAN's "dark or bright accordingly" is half-shipped. Audit of the other
+ten: only Contact and Warehouse 14 use the sky for anything physical.
+
+After that, `secretsFound` — written from eight worlds, read by one (Channel
+88, as a tally), and `hasSecret` is never called anywhere.
+
+Risk:
+Low. No routing, no WebGL, no data shape changed. The widest surface is the
+Surface world list, which now renders eleven tiles instead of ten and was
+walked by eye. The Strava change is the one with real teeth — verified by
+diffing the parsed payload's stats and activity count against the old one,
+both 372 / 2,409 / 120,997.

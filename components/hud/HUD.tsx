@@ -3,6 +3,7 @@ import { useEffect, useState, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { useUniverseStore, getAllObjects, REGIONS, type UniverseObject } from '@/lib/universe-store'
 import { useWorldStore, type WorldId, type PortalType } from '@/lib/world-store'
+import { HINT } from '@/lib/legibility'
 
 function pad(n: number, w = 5) { return String(Math.abs(Math.round(n))).padStart(w, '0') }
 
@@ -217,16 +218,15 @@ export default function HUD() {
       <DiscoveryNotification />
       <ObjectPanel />
       
-      {/* Exploration guide footer */}
+      {/* Exploration guide footer. This is the only place the hub says how to
+          work the hub, so it is instruction, not atmosphere — see lib/legibility. */}
       <div style={{
+        ...HINT,
         position: 'fixed',
         bottom: 12,
         left: '50%',
         transform: 'translateX(-50%)',
-        fontFamily: 'var(--font-mono)',
-        fontSize: '7px',
         letterSpacing: '0.24em',
-        color: 'rgba(255,255,255,0.18)',
         textAlign: 'center',
         pointerEvents: 'none',
         textTransform: 'uppercase',

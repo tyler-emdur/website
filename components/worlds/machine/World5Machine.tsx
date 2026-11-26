@@ -1074,7 +1074,11 @@ export default function World5Machine() {
         @keyframes m5-blink { 50% { opacity: 0 } }
         .m5-blink { animation: m5-blink 0.9s step-end infinite }
       `}</style>
-      <HomeButton />
+      {/* The boot and shutdown screens have no taskbar, so they keep the
+          standard exit — ten seconds of BIOS with no way out is a trap. Once
+          the desktop is up, the exit moves into the taskbar where a control
+          belongs on this machine, and the only 2026 object in world 5 is gone. */}
+      {phase !== 'desktop' && <HomeButton />}
 
       {/* the screen IS the viewport — you're not looking at this machine, you're on it */}
       <div style={{ position: 'relative', width: '100%', height: '100%' }}>
@@ -1176,6 +1180,8 @@ export default function World5Machine() {
                   padding: '2px 10px', background: GRAY, border: startOpen ? '2px inset #fff' : '2px outset #fff',
                   fontFamily: 'Arial, sans-serif', fontWeight: 700, fontSize: 11, cursor: 'pointer',
                 }}>⊞ Start</button>
+                <div style={{ width: 2, height: 18, borderLeft: '1px solid #808080', borderRight: '1px solid #fff', margin: '0 2px' }} />
+                <HomeButton skin="chrome95" />
                 <div style={{ width: 2, height: 18, borderLeft: '1px solid #808080', borderRight: '1px solid #fff', margin: '0 2px' }} />
                 <div style={{ display: 'flex', gap: 3, overflow: 'hidden', flex: 1 }}>
                   {windows.map(w => {

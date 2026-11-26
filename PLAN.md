@@ -107,6 +107,14 @@ and the visitor is never told, so it may as well not.
       Machine added 2026-10-24). Surface, Garage, Contact, Warehouse,
       Departures, the Machine, plus the hub's terminal and the portal flood.
       Remaining and unblocked: Broadcast, the Directory. Blocked by the leave-alone list: Explorer.
+      **Audited 2026-11-25, and "reaches" was doing a lot of work.** Only
+      Contact (`daylight`, `phase`) and Warehouse 14 (`daylight`) use the sky
+      for anything *physical*. Surface and Departures read the clock, the
+      Machine imports the hook and reads nothing through it, and the **Garage
+      reads `env.clock` and `env.meridiem` only** — so it renders midnight
+      lighting at midday beneath a header printing the real hour. The clock
+      exposes the contradiction rather than resolving it. "Dark or bright
+      accordingly" is the next session.
       **World 9 is a deliberate exception** — it reads the *visitor's* clock on
       purpose ("it's the middle of the night where you are"), and Boulder time
       would break the one thing that world is about. Leave it.
@@ -148,6 +156,26 @@ and the visitor is never told, so it may as well not.
       HLS streams and cities, real Colorado road signs over real FM, real Strava
       figures. The note above accusing "World 2's HUD" was wrong.
 
+- [x] **The Strava route stopped costing twenty seconds** (2026-11-25). Not
+      filler, but the same family: a value the site presented as instant and
+      wasn't. `/api/strava` cold was 20.7s and 1.26 MB — six Strava pages
+      fetched sequentially behind an OAuth refresh, cached six hours, so one
+      visitor in six hours met an unpainted terrain mesh and `READING THE
+      TRACE..`. Parallel pages, `stale-while-revalidate`, and coordinates
+      rounded to two decimals (one world unit is 80 m; the dots are 120 m
+      apart). **20.7s → 5.8s, 1.26 MB → 489 kB, identical data.**
+      **Worth remembering:** a cost that is rare is not a cost that is small,
+      and "cached" is what kept this invisible — you are never the unlucky
+      visitor in your own browsing. Time the cold path on purpose.
+
+- [x] **The front door's second copy of the world list deleted** (2026-11-25).
+      `World0Surface.tsx` had its own `ALL_WORLDS`, and World 10 was never
+      added to it: the front page said "10 worlds" four times while the rest
+      of the site said eleven, and the Directory had no tile. It derives from
+      `WORLD_ROUTES` now. The convention in `CLAUDE.md` exists for exactly
+      this, and a missing array entry is a quiet way to break it — a slightly
+      shorter row and a number off by one.
+
 - [x] **Departures' fake telemetry removed** (2026-10-24). `READS ON FILE
       40,331`, climbing three a second from an invented base, was the only
       invented number on a board of real OpenStreetMap cameras. It counts
@@ -184,9 +212,13 @@ strings had nothing underneath.
 - [x] Clear path back to the hub from all of them. `HomeButton` is in all nine
       worlds that need one; the two without it are the front door and the hub
       itself.
-- [ ] **Contrast floor:** any string teaching a control gets
-      `rgba(255,255,255,0.55)` minimum. Atmosphere text stays dim. Interaction
-      copy currently sits at `0.2`–`0.3`, below WCAG AA.
+- [x] **Contrast floor** (2026-11-25). `lib/legibility.ts` holds the rule and
+      six hints across four worlds moved to 0.55/9px. The estimate here was
+      optimistic — read out of the live DOM, `PRESS \` TO OPEN TERMINAL` was at
+      **0.06 alpha, 7px**, and it is the only string in the universe that says
+      the terminal exists. `↑ ↓ to change channel` was 0.14. Atmosphere stays
+      at 0.22 on purpose; the module draws that line explicitly so the next
+      pass does not have to re-derive it.
 - [x] **Hub loading state** (2026-10-24). The hub boots now, in the corner
       terminal's dialect, and every line on the panel is true — `PLOTTER`
       tracks whether the renderer exists, `CATALOG` is the real catalog size,
@@ -196,6 +228,19 @@ strings had nothing underneath.
       DOM overlays now wait for the renderer instead of painting over an empty
       canvas. *Still open: prefetching the chunk during Surface. And the
       length of the gap remains unmeasurable from here.*
+- [x] **The hub's doors rebalanced** (2026-11-25). 14 led to the Machine and
+      10 to Explorer, out of 39; Departures, the Directory and Surface had one
+      each. The Machine's are honest — each names a real file on it — so the
+      fix was doors for the starved worlds, not relabelling true ones. Now
+      13/10/3/3/3/3/2/2/2/1/1, and `forgotten`, which had three objects and no
+      exit, leads to the cameras that still answer and have not moved in
+      months. **The real bottleneck is unchanged:** nine worlds still hang off
+      one 8px `GATES ?` button, and everything else on screen is flavour.
+- [ ] **Mobile is unverified, which is not the same as fine.** Eight of eleven
+      worlds have zero media queries and zero touch branches; Departures is a
+      fixed seven-column table and the Machine is a desktop metaphor with
+      right-click menus. Chrome would not resize for a whole session — this
+      one needs Tyler and a real phone before anyone estimates it.
 - [ ] Strangeness shouldn't become friction. Opaque is fine; unnavigable isn't.
 
 ---
