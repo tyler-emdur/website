@@ -80,9 +80,13 @@ EXEs. Don't rebuild it. Close the specific gaps:
 - [ ] **Machine:** window conventions of the era — a menu bar with File/Edit/
       Help that actually opens, modal dialogs with OK/Cancel, a title-bar system
       box, keyboard focus. Convincing beats decorative.
-- [ ] **Broadcast:** should read as a live signal environment, not a page with
-      static graphics. Channel changes should feel like tuning — signal
-      acquisition, not a swap.
+- [~] **Broadcast:** mostly answered, and the open part is smaller than this
+      line implies. Walked 2026-11-26: the room is real in code *and* on
+      screen — wall, floor, seam, contact shadow, and a floor pool that takes
+      the tuned channel's colour, so changing channel changes the light in the
+      room. The tuner reports the real acquisition (fixed 2026-10-24). What is
+      left is scale: the set is small in a large dark frame, and the room
+      falls off to nothing rather than to anything. Not a rebuild.
 - [x] **Contact is a place** (2026-10-23). It is the closet the Machine's README
       already said this site is served out of: shelf, bracket, antenna lead with
       a strain loop, power strip, taped drywall seam, masking tape reading 88.7.
@@ -128,6 +132,17 @@ and the visitor is never told, so it may as well not.
       panel now stamps VISITED on worlds you have been to, reading the
       `visited` array that had persisted for months with nothing consuming it.
       Five object descriptions state their own reveal rule.)*
+      *(2026-11-26: the discovery toast now reports the consequence instead of
+      repeating the panel. Thirteen objects are gated on `visible: { visited:
+      n }`, so opening things really does put things on the map — and the
+      toast was spending that screen space printing the same label and
+      description the inspect panel was already showing four hundred pixels
+      away. It prints the count and what the count just did: `INDEXED 02 · 4
+      more objects have surfaced on the map`, counted off the real catalogue
+      before and after rather than estimated. When nothing surfaces it says
+      which count the next one is waiting on, and when the count is spent it
+      says that — **not** "every object has surfaced", which would be false
+      while the time-gated ones are still out there.)*
 - [ ] **A second visit should differ from the first.** `visited_worlds` and
       `world_secrets` already persist and nothing consumes them.
 

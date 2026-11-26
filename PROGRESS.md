@@ -1370,3 +1370,102 @@ Surface world list, which now renders eleven tiles instead of ten and was
 walked by eye. The Strava change is the one with real teeth — verified by
 diffing the parsed payload's stats and activity count against the old one,
 both 372 / 2,409 / 120,997.
+
+---
+
+## 2026-11-26 — The directory becomes a drawer, and the hub says what it did
+
+Objective:
+Continue the run-through's findings on desktop — mobile explicitly parked by
+Tyler for now. P2's "give the object a room" for world 10, P3's "tell the user
+when cross-world state fires", and two redundancies the walk turned up.
+
+Why:
+World 10 had the best writing on the site and the worst staging for it. And the
+hub has had a real consequence system for months with the one piece of screen
+that could report it busy repeating something else.
+
+**World 10 is a place now.** It was a sigil and a column of centred text on
+`#050505` — the shape `CLAUDE.md` names as the tell, and the one world where
+removing the HUD text left nothing at all. It is a desk at night now: one lamp
+up and to the left, the desk plane turning into the wall rather than butting
+against it, and the catalogue open on it. Each entry is a sheet of buff card
+stock — the seal printed in ink, a typed accession line, the status struck as a
+rubber stamp two and a half degrees off square because a stamp is struck by
+hand, the summary set in IM Fell, the rip written underneath in italic as the
+thing added later, and the rod hole every card in a drawer has so the drawer
+can be lifted without the cards coming out of order. The neighbours used to be
+dim sigils floating in the dark; they are the *edges* of the next cards now,
+which is both what they physically are and a better reason for them to be
+narrow. Grid view is the same drawer from above, with one gradient carrying the
+lamp across all twelve — dimming each card by its index would have been the
+same picture built out of twelve lies about where the light is.
+
+Everything anchors off `HORIZON` and `LAMP` rather than viewport percentages,
+which is the part of worlds 7 and 9 worth copying: move the lamp and the room
+moves with it, correctly.
+
+**IM Fell English had been in the root font request for months with no world
+using it.** It has one now. Bebas Neue was in there too and still has none, so
+it came out of the request.
+
+**The hub's discovery toast stopped repeating the panel.** Thirteen objects are
+gated on `visible: { visited: n }` — opening things puts things on the map, and
+has done for months with nothing saying so. Meanwhile the toast printed the
+label and description of the object you had just clicked while the inspect
+panel printed the same label and description four hundred pixels away: two
+readouts, one fact, which is the exact shape P4 already removed once from the
+hub terminal. The panel keeps the object; the toast keeps the consequence.
+`INDEXED 02 · 4 more objects have surfaced on the map`, counted off the real
+catalogue before and after the discovery rather than estimated.
+
+**The front door's `skip` called `enter`.** Nothing on that screen takes time —
+name, city, two links and the button all render in the same frame — and the
+door only shows once per session anyway. Two controls doing one thing, on a
+screen whose entire brief is name, city, GitHub, email, enter.
+
+**Broadcast was better than the walk's first read.** Logged in PLAN rather than
+changed: the room is real on screen as well as in code, and the floor pool
+takes the tuned channel's colour, so changing channel changes the light in the
+room. The open part is scale, not absence.
+
+Verification:
+`tsc` clean, `next build` 18/18. All twelve directory sheets measured for
+overflow in a real window — none, 513px against a 524px frame, every one. Card
+click-through from the drawer confirmed. The toast's arithmetic checked two
+ways: the thirteen thresholds pulled out of the catalogue and the expected
+`(surfaced, nextAt)` computed for n=1..8, then n=1 and n=2 driven with real
+clicks in a real window — `1 more object has surfaced` and `4 more objects have
+surfaced`, matching the table including the plural. `OBJECTS n IN VIEW` rose
+36 → 40 → 41 across those two discoveries, which is the reveal being visible as
+well as announced.
+
+Discovered:
+1. **Synthetic pointer events do not drive R3F picking.** Dispatching
+   `pointerdown`/`click` on `elementFromPoint` hit the canvas and raycast
+   nothing; six of eight scripted clicks registered no discovery. Driving the
+   real input path found the bug-free answer in two clicks. Automate the
+   arithmetic, not the picking.
+2. **"Every object has surfaced" was almost shipped and would have been
+   false.** The toast's last branch fires when the discovery count has nothing
+   left gated on it — but some objects are gated on *time in the hub*, not on
+   the count, and would still be out there. Caught by writing out the
+   expectation table rather than by looking at it. A readout that knows one
+   gate must not speak for the other one.
+3. **A world can be better than its PLAN entry.** Broadcast's line still said
+   "a page with static graphics"; it has had a lit room, a seam and a
+   channel-reactive floor pool for a while. Walk it before scheduling it.
+
+Next:
+The Garage, unchanged from yesterday: `env.daylight`, `env.isDark` and
+`env.phase` are still unread, so it is midnight at midday. It is an R3F world,
+so the change can be made from code but not verified from here — this one needs
+Tyler in a real window, or a rule that can be asserted without a screenshot.
+
+Then `secretsFound`: written from eight worlds, read by one, and `hasSecret` is
+still called by nothing.
+
+Risk:
+Low. World 10 is presentational only — same data, same keyboard and wheel
+navigation, same routes. The store gained one field and no existing field
+changed meaning. The front door lost a control that duplicated another.

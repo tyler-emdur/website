@@ -192,6 +192,23 @@ interface UniverseStore {
   discoveredIds: string[]
   visitStartTime: number
   recentDiscovery: UniverseObject | null
+  /**
+   * What opening that object actually did to the map.
+   *
+   * Half the catalogue is gated on `visible: { visited: n }` — open enough
+   * things and more things appear. That has been true for months and the
+   * visitor was never told, which PLAN P3 names exactly: an unannounced
+   * consequence is indistinguishable from no consequence. Worse, the toast
+   * that fires on discovery printed the object's label and description while
+   * the inspect panel printed the same label and description four hundred
+   * pixels away, so the one piece of screen that could have reported the
+   * consequence was busy repeating the thing the visitor had just clicked.
+   *
+   * `surfaced` is how many objects became visible because of this one.
+   * `nextAt` is the discovery count the next reveal is waiting on, or null if
+   * nothing is left gated. Both are counted off the real catalogue.
+   */
+  recentEffect: { surfaced: number; nextAt: number | null } | null
   nullDescent: boolean
 
   flyTo: (pos: [number, number, number], lookAt?: [number, number, number]) => void
@@ -225,6 +242,7 @@ export const useUniverseStore = create<UniverseStore>((set, get) => ({
   discoveredIds: loadDiscovered(),
   visitStartTime: Date.now(),
   recentDiscovery: null,
+  recentEffect: null,
   nullDescent: false,
 
   flyTo: (pos, lookAt) => set({ cameraTarget: pos, lookTarget: lookAt ?? pos }),
@@ -250,13 +268,31 @@ export const useUniverseStore = create<UniverseStore>((set, get) => ({
     if (discoveredIds.includes(obj.id)) return
     const next = [...discoveredIds, obj.id]
     saveDiscovered(next)
-    set({ discoveredIds: next, recentDiscovery: obj })
-    setTimeout(() => set({ recentDiscovery: null }), 4000)
+
+    // Count the map before and after, so the number reported is the number
+    // that happened rather than a number that sounds right.
+    const all = getAllObjects()
+    const gated = all.filter(o => o.visible !== 'always' && 'visited' in o.visible)
+    const wasVisible = gated.filter(o => discoveredIds.length >= (o.visible as { visited: number }).visited).length
+    const nowVisible = gated.filter(o => next.length >= (o.visible as { visited: number }).visited).length
+    const stillGated = gated
+      .map(o => (o.visible as { visited: number }).visited)
+      .filter(threshold => threshold > next.length)
+
+    set({
+      discoveredIds: next,
+      recentDiscovery: obj,
+      recentEffect: {
+        surfaced: nowVisible - wasVisible,
+        nextAt: stillGated.length ? Math.min(...stillGated) : null,
+      },
+    })
+    setTimeout(() => set({ recentDiscovery: null, recentEffect: null }), 4000)
   },
 
   setMode: (mode) => set({ mode }),
 
-  clearDiscovery: () => set({ recentDiscovery: null }),
+  clearDiscovery: () => set({ recentDiscovery: null, recentEffect: null }),
 
   isVisible: (obj) => {
     if (obj.visible === 'always') return true
