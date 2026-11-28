@@ -3,7 +3,15 @@ import { unstable_cache } from 'next/cache'
 import { BOULDER_LAT, BOULDER_LNG, GEO_RADIUS_MI, GEO_RADIUS_WORLD, project, haversineMi } from '@/lib/geo'
 
 const RESAMPLE_SPACING = 1.5      // world units between resampled dots
-const MAX_PAGES = 6                // 6 * 100 = 600 activities ceiling
+// Measured against the account on 2026-11-27: 888 activities, the oldest from
+// 2015-09-06, which is nine pages. The ceiling was six, and it had been six
+// for long enough that it was silently cutting 288 activities off the back of
+// the history — every figure world 2 prints, the street-coverage percentage
+// included, was computed off the most recent 600 and understated. Nothing
+// surfaced it because a truncated page-6 looks exactly like a full one.
+// Fourteen leaves years of headroom; the cost of an unused page is one
+// parallel request returning `[]`.
+const MAX_PAGES = 14
 
 interface RawActivity {
   id: number
@@ -122,7 +130,7 @@ function longestInBoundsRun(points: [number, number][], radius: number): [number
   return best
 }
 
-async function fetchAllActivities(token: string): Promise<RawActivity[]> {
+async function fetchAllActivities(token: string): Promise<{ ok: boolean; rows: RawActivity[] }> {
   // All six pages at once. Sequentially this was the single slowest thing on
   // the site — six round trips to Strava plus the token refresh in front of
   // them, measured at 20.7s cold, which is 20.7s of staring at an unpainted
@@ -135,12 +143,16 @@ async function fetchAllActivities(token: string): Promise<RawActivity[]> {
         `https://www.strava.com/api/v3/athlete/activities?per_page=100&page=${i + 1}`,
         { headers: { Authorization: `Bearer ${token}` }, next: { revalidate: 21600 } } // 6h
       )
-        .then(res => (res.ok ? res.json() as Promise<RawActivity[]> : []))
-        .catch(() => [] as RawActivity[])
+        .then(async res => (res.ok ? { ok: true, rows: await res.json() as RawActivity[] } : { ok: false, rows: [] }))
+        .catch(() => ({ ok: false, rows: [] as RawActivity[] }))
     )
   )
-  // Pages stay in order so `mostRecent` still reads off the newest activity.
-  return pages.flat()
+  // Whether *anything* answered matters as much as what came back. Swallowing
+  // a rate-limited page as an empty one turns "Strava declined" into "he ran
+  // nothing", and since this response is now baked at build time that false
+  // zero would be served as fact for six hours. Pages stay in order so
+  // `mostRecent` still reads off the newest activity.
+  return { ok: pages.some(p => p.ok), rows: pages.flatMap(p => p.rows) }
 }
 
 // Route-level cache: without this every visitor pays for the OAuth token
@@ -152,7 +164,13 @@ const getStravaPayload = unstable_cache(async () => {
       return { configured: false as const, activities: [], stats: null }
     }
 
-    const raw = await fetchAllActivities(token)
+    const { ok, rows: raw } = await fetchAllActivities(token)
+    // No page answered. That is an outage, not an empty athlete — and world 2
+    // already has a considered render for "no data" while it has none for
+    // "zero miles", which would be a confident lie in large orange type.
+    if (!ok) {
+      return { configured: false as const, activities: [], stats: null }
+    }
 
     const activities: RouteActivity[] = []
     let totalDistanceMi = 0
@@ -220,15 +238,31 @@ const getStravaPayload = unstable_cache(async () => {
         mostRecent,
       },
     }
-}, ['strava-payload-v1'], { revalidate: 21600 }) // 6h, matches the upstream fetch cache
+// The key has to move whenever the shape or the reach of this payload
+// changes, and it did not when MAX_PAGES went from 6 to 14: the build quietly
+// reused the six-page payload it already had and the fix looked like a no-op.
+// Vercel's Data Cache survives deploys too, so without this bump production
+// would have served the truncated history for another six hours after the
+// deploy that was supposed to fix it.
+}, ['strava-payload-v2-14pages'], { revalidate: 21600 }) // 6h, matches the upstream fetch cache
 
-// `stale-while-revalidate` is the half of this that `unstable_cache` can't do.
-// The in-process cache still expires every six hours, and whoever arrives in
-// the moment after it does used to pay the full upstream cost with the world
-// held blank in front of them. With this, the edge hands that visitor the
-// six-hour-old trace immediately — which is a trace of runs that already
-// happened, so being six hours stale costs nothing — and refreshes behind them.
+// Setting this header alone did nothing, and the first version of this change
+// claimed a win it had not got: measured against production afterwards, the
+// response came back `public, max-age=0, must-revalidate` with
+// `x-vercel-cache: MISS` on every request. A dynamic route handler's own
+// Cache-Control does not survive.
+//
+// `export const revalidate` is what actually moves it. The route has no
+// request inputs, so Next prerenders it and serves it through ISR: the CDN
+// answers from cache and refreshes behind the visitor, which is the
+// stale-while-revalidate behaviour the header was asking for. The build
+// output stops saying `ƒ` and starts saying `○ … 6h`, and the header is
+// preserved in the prerender metadata rather than discarded.
+//
+// Six hours stale costs nothing here: these are runs that already happened.
 const CACHE_HEADER = 's-maxage=21600, stale-while-revalidate=86400'
+
+export const revalidate = 21600
 
 export async function GET() {
   try {

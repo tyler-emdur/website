@@ -33,11 +33,21 @@ export function useSiteCommits(count = 5) {
 
   useEffect(() => {
     let cancelled = false
-    fetch(commitsApi(count))
+    // Over-fetch, because the filter below throws a lot away. Work on this
+    // repo happens on branches and lands through `--no-ff` merges, so merge
+    // commits are roughly half the history and always the newest thing.
+    fetch(commitsApi(Math.min(100, count * 4)))
       .then(r => r.json())
       .then(d => {
         if (cancelled || !Array.isArray(d)) return
         const parsed: SiteCommit[] = d
+          // A merge commit has two parents, and it is plumbing: it repeats the
+          // subject of work that is already in the feed underneath it, or —
+          // `Merge main into dial-repair` — says nothing at all. On 2026-11-25
+          // all three lines of RECENT TRANSMISSIONS on the front page were
+          // merges, so the panel reporting what had changed about this site
+          // was reporting only that branches had been joined together.
+          .filter(c => (c?.parents?.length ?? 0) < 2)
           .map((c): SiteCommit => {
             const iso = c?.commit?.committer?.date ?? ''
             return {
@@ -50,6 +60,7 @@ export function useSiteCommits(count = 5) {
             }
           })
           .filter(c => c.iso)
+          .slice(0, count)
         if (parsed.length) setCommits(parsed)
       })
       .catch(() => {})

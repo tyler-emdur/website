@@ -1052,10 +1052,22 @@ export default function World0Surface() {
                 }}>
                   <div style={{ marginBottom: 1 }}>
                     <span className="w0-led" style={{ width: 7, height: 7, borderRadius: '50%', background: '#33ff66', display: 'inline-block', marginRight: 5, boxShadow: '0 0 4px #33ff66' }} />
-                    STATUS: <b style={{ color: '#fff' }}>Building World 14</b>
+                    {/* This said "Building World 14" for as long as World 14
+                        has been finished. A mission-control panel reporting a
+                        build that ended is the same class of thing as invented
+                        telemetry — it just happened to be true once. The
+                        replacement counts the worlds that are actually on the
+                        disk, out of the same list the strip below is built
+                        from, so it cannot drift again. */}
+                    STATUS: <b style={{ color: '#fff' }}>All {ALL_WORLDS.length} worlds online</b>
                   </div>
                   <div style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                    LATEST ADDITION: <b style={{ color: '#fff' }}>{ghCommits?.[0]?.message ?? 'Weather System'}</b>
+                    {/* The fallback here was the literal string 'Weather
+                        System', so an unreachable GitHub produced a confident
+                        claim about work that may not have been the latest
+                        thing — the same reason `lastUpdated` would rather be
+                        null than be today's date. */}
+                    LATEST ADDITION: <b style={{ color: '#fff' }}>{ghCommits?.[0]?.message ?? 'awaiting the mission log'}</b>
                   </div>
                   <div style={{ marginBottom: 6 }}>NEXT PLANNED WORLD: <b style={{ color: '#fff' }}>????</b></div>
                   <div style={{ color: '#88ffaa', borderTop: '1px dotted #115522', paddingTop: 5, marginBottom: 3 }}>RECENT TRANSMISSIONS:</div>

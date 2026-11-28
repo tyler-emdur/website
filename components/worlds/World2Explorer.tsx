@@ -132,8 +132,15 @@ export default function World2Explorer() {
           {state.coverage && (
             <div style={{ marginTop: 6 }}>
               STREETS RUN <span style={{ color: '#FC4C02' }}>{state.coverage.combined.pct}%</span>
+              {/* The four figures above this one are live. This one is a bake
+                  off the raw traces, and it was presenting a July number with
+                  nothing on screen to say so — the same thing Departures was
+                  doing before it started naming its source and its bake date.
+                  `generatedAt` was already being parsed and thrown away. */}
               <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.35)', marginTop: 2 }}>
                 {state.coverage.combined.coveredMiles.toLocaleString()} / {state.coverage.combined.totalMiles.toLocaleString()} mi · Boulder streets + paths
+                <br />
+                baked {state.coverage.generatedAt.slice(0, 10)}
               </div>
             </div>
           )}

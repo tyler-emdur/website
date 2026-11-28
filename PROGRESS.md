@@ -1469,3 +1469,123 @@ Risk:
 Low. World 10 is presentational only — same data, same keyboard and wheel
 navigation, same routes. The store gained one field and no existing field
 changed meaning. The front door lost a control that duplicated another.
+
+---
+
+## 2026-11-27 — Deployed, then checked what the deploy was actually serving
+
+Objective:
+Merge the run-through work to `main` for Vercel to pick up, then audit
+production rather than assume the local build and the live site agree. They
+did not, in one place that mattered and one that mattered a lot.
+
+Why:
+Two of yesterday's claims were unverified against production. Checking them
+found a third thing nobody had been looking for.
+
+**The `stale-while-revalidate` fix had not worked, and I had already written
+it up as if it had.** Measured against the live site: every request came back
+`cache-control: public, max-age=0, must-revalidate` with `x-vercel-cache:
+MISS`. A dynamic route handler's own `Cache-Control` does not survive — Next
+replaces it. What does work is `export const revalidate = 21600`: the route
+has no request inputs, so Next prerenders it and serves it through ISR, which
+*is* stale-while-revalidate, and the build output changes from `ƒ /api/strava`
+to `○ /api/strava … 6h 1y` with the header preserved in the prerender
+metadata. The parallel fetch and the payload cut had landed and were
+measurable live at 488 kB; the edge caching had not.
+
+**`MAX_PAGES = 6` had been silently cutting a third of the running off the
+map.** Found while checking whether a 372 → 371 wobble was a dropped page.
+Probing the account directly: all six pages came back *full*, which is what a
+ceiling looks like from the inside. Paging to exhaustion found **888
+activities going back to 2015-09-06** — nine pages, not six. Every figure
+world 2 prints was computed off the most recent 600:
+
+```
+                 was          is
+activities       371          537
+distance       2,406 mi     3,143 mi
+elevation    120,806 ft   160,546 ft
+moving time      306 hrs      407 hrs
+```
+
+Seven hundred and thirty-seven miles and a hundred hours of real running were
+missing from a panel presenting itself as the total. Ceiling raised to 14 —
+measured headroom, not a guess.
+
+**The cache key had to move with it, and nearly didn't.** Raising `MAX_PAGES`
+changed nothing on the first rebuild: `unstable_cache` is keyed
+`['strava-payload-v1']`, the key says nothing about the payload's reach, and
+the build happily reused the six-page result it already had. The fix looked
+like a no-op and would have shipped as one. Worse, Vercel's Data Cache
+survives deploys, so production would have served the truncated history for
+six hours *after* the deploy meant to fix it. The key is
+`strava-payload-v2-14pages` now.
+
+**A false zero can no longer be baked.** The route is prerendered now, so a
+Strava outage during a build would freeze its own failure for six hours — and
+the parallel fetch was swallowing a failed page as an empty one, which turns
+"Strava declined" into "he ran nothing" and renders as `0` in large orange
+type. `fetchAllActivities` reports whether anything answered; if nothing did,
+the payload says `configured: false`, which world 2 already has a considered
+render for.
+
+**The front page's own feed was git plumbing.** `RECENT TRANSMISSIONS` showed
+the three newest commits, and work here lands through `--no-ff` merges, so on
+2026-11-25 all three lines were merges — one of them `Merge main into
+dial-repair`, which says nothing at all. The feed filters on `parents.length`
+now and over-fetches to compensate. `STATUS: Building World 14` was hardcoded
+and World 14 shipped long ago; it counts the worlds that are really on the
+disk. `LATEST ADDITION`'s fallback was the literal string `Weather System`, a
+confident claim about work that may not have been the latest thing.
+
+**World 2's coverage figure now says when it was baked.** 66.5% comes from a
+separate pipeline over the raw traces, last run 2026-07-17, and it was sitting
+in a panel of four live figures with nothing to distinguish it. `generatedAt`
+was already being parsed and thrown away.
+
+Verification:
+Deploy confirmed live in a real window (curl gets a Vercel bot challenge —
+`x-vercel-mitigated: challenge` — so production has to be read in a browser,
+worth knowing). Production response headers and timings read from the page's
+own `fetch`: four probes, 265–610 ms, `MISS` every time, which is what
+disproved the SWR claim. Strava paged to exhaustion directly against the
+account to establish 888/9 pages before changing the ceiling. Baked payload
+inspected on disk after each build — `configured`, activity count and stats —
+and the cache-control preserved in `strava.meta`. Geometry checked from source
+rather than screenshot: all activities merge into one `BufferGeometry` and one
+draw call, so 27k → 40k points is one buffer, not 537 objects. `tsc` clean,
+`next build` 18/18.
+
+Discovered:
+1. **Verify the claim against the thing you claimed it about.** The SWR header
+   was right in the source, right in the local response, and discarded in
+   production. Yesterday's log asserted the win from the code. One `fetch` from
+   the live page settled it in seconds.
+2. **A full last page is what a ceiling looks like from the inside.** Six
+   pages of exactly 100 is indistinguishable from a complete history unless
+   you ask for a seventh. The old code's `if (batch.length < 100) break` never
+   fired once in its life, which should have been the tell.
+3. **A cache key that doesn't name what it caches will hide the next fix too.**
+   `strava-payload-v1` survived a change to the amount of data it stood for.
+   Put the thing that changed into the key.
+4. **A number being real is not the same as being the whole number.** The
+   project's rule catches invented values well. 2,406 was not invented — it
+   was a true sum over a silently truncated set, which is harder to see and
+   reads exactly as confident.
+
+Next:
+Unchanged: the Garage still reads only `env.clock`, and `secretsFound` is
+still written by eight worlds and read by one.
+
+New: the street-coverage bake is four months old and its input pipeline
+(`scripts/street-coverage/`, over gitignored raw traces) may have had its own
+ceiling — if it did, 66.5% understates the same way 2,406 did. Re-baking needs
+the raw exports, so it needs Tyler.
+
+Risk:
+Low-to-medium, and the medium is world 2. Its headline numbers change by a
+third, which is the point, but they change because the route now reaches
+further back; if any of those older activities geocode oddly the trace will
+show it. Rendered and walked in a real window at 537 activities before
+shipping.
