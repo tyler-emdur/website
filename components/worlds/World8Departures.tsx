@@ -418,7 +418,17 @@ function LiveFeed({ feeds: all, readers, cameras }: { feeds: Feed[]; readers: nu
           fontSize: 8, letterSpacing: 1, display: 'flex', justifyContent: 'space-between',
         }}>
           <span>{(f.name ?? 'OPEN SPACE').toUpperCase().slice(0, 26)}</span>
-          <span style={{ color: '#8fdc7a' }}>● {f.kind === 'video' ? 'LIVE VIDEO' : 'LIVE'}</span>
+          {/* This caption was drawn outside the `broken` branch and hardcoded
+              green, so a camera that had already failed showed FEED DOWN
+              across the picture with a lit LIVE VIDEO lamp underneath it. On a
+              board whose whole claim is that the readers are real and the
+              counts are counted, an indicator that does not read the thing it
+              indicates is the one thing that cannot stay. */}
+          {broken ? (
+            <span style={{ color: 'rgba(255,214,102,0.45)' }}>○ NO SIGNAL</span>
+          ) : (
+            <span style={{ color: '#8fdc7a' }}>● {f.kind === 'video' ? 'LIVE VIDEO' : 'LIVE'}</span>
+          )}
         </div>
       </div>
     </div>

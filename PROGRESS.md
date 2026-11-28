@@ -1589,3 +1589,29 @@ third, which is the point, but they change because the route now reaches
 further back; if any of those older activities geocode oddly the trace will
 show it. Rendered and walked in a real window at 537 activities before
 shipping.
+
+**Confirmed in production after the deploy:**
+
+```
+cache-control  s-maxage=21600, stale-while-revalidate=86400   (preserved)
+x-vercel-cache HIT          age 4
+response       118 ms       (was 265–610 warm, 20.7 s cold)
+stats          537 · 3,143 mi · 160,546 ft · 407 hrs
+```
+
+**One more found in the same sweep, after the deploy.** World 8's camera
+caption was drawn outside its own `broken` branch with a hardcoded green
+`● LIVE VIDEO`, so a feed that had already failed showed `FEED DOWN` across
+the picture with a lit LIVE lamp underneath it. Caught on production at 21:20
+Boulder, when the daylight cameras start dropping. On a board whose entire
+claim is that the readers are real and the counts are counted, an indicator
+that does not read the thing it indicates is the one thing that cannot stay.
+It reads `○ NO SIGNAL` now, in the dimmed amber the board already uses for
+readers that are not answering.
+
+**Checked and found correct, no change:** Warehouse 14's opening hours are
+fully wired, not decorative — `closed` dims the aisle to 0.7, recolours the
+posted sign, changes the PA line to *"the doors locked behind you. you are
+welcome to keep shopping"*, and passes `afterHours` into the canvas. Contact,
+the Machine's new taskbar exit, the Directory and the Surface strip all
+verified live.
