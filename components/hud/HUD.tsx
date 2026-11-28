@@ -3,6 +3,7 @@ import { useEffect, useState, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { useUniverseStore, getAllObjects, REGIONS, type UniverseObject } from '@/lib/universe-store'
 import { useWorldStore, type WorldId, type PortalType } from '@/lib/world-store'
+import { HINT } from '@/lib/legibility'
 
 function pad(n: number, w = 5) { return String(Math.abs(Math.round(n))).padStart(w, '0') }
 
@@ -63,28 +64,52 @@ function RegionProximity() {
   )
 }
 
+// The survey's log line, not a second copy of the panel.
+//
+// This used to print the label and the description of the object you had just
+// clicked, in the bottom-left, while the inspect panel printed the same label
+// and the same description in the bottom-right. Two readouts, one fact, four
+// hundred pixels apart — the duplicate-readout shape PLAN P4 already removed
+// once from the hub terminal.
+//
+// What the panel cannot say is what opening the thing *did*, and opening
+// things does something: half the catalogue is gated on how many objects you
+// have opened. So the panel keeps the object and this keeps the consequence.
 function DiscoveryNotification() {
   const recentDiscovery = useUniverseStore(s => s.recentDiscovery)
+  const recentEffect = useUniverseStore(s => s.recentEffect)
+  const discoveredCount = useUniverseStore(s => s.discoveredIds.length)
   const [show, setShow] = useState(false)
-  const [obj, setObj] = useState<UniverseObject | null>(null)
+  const [frozen, setFrozen] = useState<{ count: number; surfaced: number; nextAt: number | null } | null>(null)
 
   useEffect(() => {
-    if (recentDiscovery) {
-      setObj(recentDiscovery)
+    if (recentDiscovery && recentEffect) {
+      setFrozen({ count: discoveredCount, surfaced: recentEffect.surfaced, nextAt: recentEffect.nextAt })
       setShow(true)
     } else {
       const t = setTimeout(() => setShow(false), 300)
       return () => clearTimeout(t)
     }
-  }, [recentDiscovery])
+  }, [recentDiscovery, recentEffect, discoveredCount])
 
-  if (!obj) return null
+  if (!frozen) return null
+
+  const { count, surfaced, nextAt } = frozen
+  const consequence =
+    surfaced > 0
+      ? `${surfaced} more ${surfaced === 1 ? 'object has' : 'objects have'} surfaced on the map`
+      : nextAt != null
+        ? `nothing new yet · the next one surfaces at ${nextAt}`
+        // Not "every object has surfaced" — some of them are waiting on time
+        // in the hub rather than on this count, and would still be out there.
+        // The only thing this readout knows is what the count still owes.
+        : 'the count has nothing left to open'
 
   return (
     <div className={`hud-discovery ${show ? 'hud-discovery-in' : 'hud-discovery-out'}`}>
-      <div className="hud-label">NEW DISCOVERY</div>
-      <div className="hud-discovery-name">{obj.label}</div>
-      <div className="hud-discovery-desc">{obj.description}</div>
+      <div className="hud-label">INDEXED</div>
+      <div className="hud-discovery-name">{String(count).padStart(2, '0')}</div>
+      <div className="hud-discovery-desc">{consequence}</div>
     </div>
   )
 }
@@ -217,16 +242,15 @@ export default function HUD() {
       <DiscoveryNotification />
       <ObjectPanel />
       
-      {/* Exploration guide footer */}
+      {/* Exploration guide footer. This is the only place the hub says how to
+          work the hub, so it is instruction, not atmosphere — see lib/legibility. */}
       <div style={{
+        ...HINT,
         position: 'fixed',
         bottom: 12,
         left: '50%',
         transform: 'translateX(-50%)',
-        fontFamily: 'var(--font-mono)',
-        fontSize: '7px',
         letterSpacing: '0.24em',
-        color: 'rgba(255,255,255,0.18)',
         textAlign: 'center',
         pointerEvents: 'none',
         textTransform: 'uppercase',

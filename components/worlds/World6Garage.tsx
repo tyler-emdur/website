@@ -4,6 +4,7 @@ import dynamic from 'next/dynamic'
 import HomeButton from './HomeButton'
 import { useWorldStore } from '@/lib/world-store'
 import { useEnvironment } from '@/lib/environment'
+import { HINT_COLOR } from '@/lib/legibility'
 import { LiveRadio, nearestStation, countryTag, type RadioStatus } from './garage/live-radio'
 import type { RadioStation } from '@/app/api/radio/route'
 
@@ -264,7 +265,7 @@ export default function World6Garage() {
             {env.clock} {env.meridiem} · engine off
           </div>
           {showIntro && (
-            <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.4)', marginTop: 8, maxWidth: 250, lineHeight: 1.7 }}>
+            <div style={{ fontSize: 10, color: HINT_COLOR, marginTop: 8, maxWidth: 250, lineHeight: 1.7 }}>
               drag the windshield to look around · tune the radio to real stations from around the world · turn the key to drive
             </div>
           )}

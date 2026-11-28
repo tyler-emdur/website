@@ -4,6 +4,7 @@ import { useUniverseStore, REGIONS, getAllObjects } from '@/lib/universe-store'
 import { IDENTITY } from '@/lib/identity'
 import { useSiteCommits, type SiteCommit } from '@/hooks/use-site-commits'
 import { useEnvironment, type Environment } from '@/lib/environment'
+import { HINT } from '@/lib/legibility'
 
 const MORSE: Record<string, string> = {
   A:'.-',B:'-...',C:'-.-.',D:'-..',E:'.',F:'..-.',G:'--.',H:'....',I:'..',J:'.---',K:'-.-',L:'.-..',M:'--',
@@ -476,7 +477,7 @@ export default function HiddenTerminal() {
 
   if (!open) return (
     <div style={{ position: 'fixed', bottom: 28, left: '50%', transform: 'translateX(-50%)', zIndex: 20, pointerEvents: 'none' }}>
-      <div style={{ fontFamily: 'var(--font-mono)', fontSize: 7, letterSpacing: '0.2em', color: 'rgba(255,255,255,0.06)', textAlign: 'center' }}>
+      <div style={{ ...HINT, letterSpacing: '0.2em', textAlign: 'center' }}>
         PRESS ` TO OPEN TERMINAL
       </div>
     </div>

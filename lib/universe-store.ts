@@ -57,7 +57,14 @@ export const REGIONS: RegionDef[] = [
       { id: 'idx-receptor',        label: 'RECEPTOR-14',            type: 'planet',   description: 'It boots to a DOS prompt. The shell takes DIR and CD, and the directories are really there.', region: 'index', worldId: 5, worldPortal: 'newspaper', position: [1420, 280, -70],    color: '#1D4ED8', size: 22, visible: 'always' },
       { id: 'idx-relay',           label: 'NODE-309',               type: 'station',  description: 'SRVHOST.EXE — the process keeping this site on the air at 88.7 MHz.', region: 'index', worldId: 5, worldPortal: 'cursor-flood', position: [1850, 320, -150], color: '#BFDBFE', size: 12, visible: { visited: 2 } },
       { id: 'idx-endpoint',       label: 'TERMINATION-POINT',      type: 'signal',   description: 'Where the signal stops. One receiver, and the address of whoever was transmitting.', region: 'index', worldId: 7, worldPortal: 'expand-white', position: [1980, 200, -60],   color: '#E5E5E5', size: 7,  visible: { visited: 6 } },
-      { id: 'idx-loop',           label: 'SYSTEM-LOOP-10',         type: 'wormhole', description: 'Back into the machine, through a different door.', region: 'index', worldId: 5, worldPortal: 'vortex', position: [1680, 290, -110],   color: '#818CF8', size: 30, visible: { visited: 4 } },
+      // This used to read "Back into the machine, through a different door" —
+      // honest, and a confession. It was the fourteenth door to world 5 on a
+      // map that gave Departures one. The machine's own README says this site
+      // is served out of a closet; world 7 is that closet, down to the shelf
+      // the 486 is sitting on. So the redundant door became the short way
+      // along a connection the fiction had already made and never walked.
+      { id: 'idx-loop',           label: 'SYSTEM-LOOP-10',         type: 'wormhole', description: "The closet the machine's README says this site is served out of. The 486 is on the same shelf, three inches of it, out of frame.", region: 'index', worldId: 7, worldPortal: 'vortex', position: [1680, 290, -110],   color: '#818CF8', size: 30, visible: { visited: 4 } },
+      { id: 'idx-aisle',          label: 'INVENTORY-14',           type: 'station',  description: 'An inventory system with no end to its aisle. One item a day is marked down, and it is somewhere out there.', region: 'index', worldId: 14, worldPortal: 'chromatic', position: [1500, 180, -40],  color: '#D4A24C', size: 14, visible: 'always' },
     ]
   },
   {
@@ -85,6 +92,7 @@ export const REGIONS: RegionDef[] = [
       { id: 'arch-wormhole',  label: 'APERTURE-3-A',        type: 'wormhole', description: 'Out to the map of Boulder.', region: 'archives', worldId: 2, worldPortal: 'scatter', position: [-1340, 1200, -260],  color: '#FDE68A', size: 45, visible: 'always' },
       { id: 'arch-wormhole-2', label: 'RIFT-03',            type: 'wormhole', description: 'To the answering machine. The light on it is blinking.', region: 'archives', worldId: 9, worldPortal: 'nothing', position: [-1240, 1150, -230],  color: '#22C55E', size: 32, visible: { visited: 2 } },
       { id: 'arch-frag-3',    label: 'DATA-MEM-113',        type: 'fragment', description: 'markov-commit-messages.py. It mostly produced "fix fix bug the the thing."', region: 'archives', worldId: 5, worldPortal: 'rotate', position: [-1160, 1410, -290],  color: '#92400E', size: 8,  visible: { visited: 3 } },
+      { id: 'arch-unshipped', label: 'CATALOG-12',          type: 'planet',   description: 'Twelve repositories that got far enough to have a reason they stopped. Each one is filed with the reason.', region: 'archives', worldId: 10, worldPortal: 'letter-expand', position: [-1420, 1320, -340], color: '#C9BE9E', size: 16, visible: 'always' },
     ]
   },
   {
@@ -100,6 +108,7 @@ export const REGIONS: RegionDef[] = [
       { id: 'explore-hidden',    label: 'BEACON-04-Δ',      type: 'signal',   description: 'Only surfaces after twenty seconds in the hub. You stayed that long, so here it is.', region: 'explore', worldId: 2, worldPortal: 'scatter', position: [1350, -1320, 110],  color: '#22C55E', size: 8,  visible: { time: 20000 } },
       { id: 'explore-corridor',  label: 'CORRIDOR-A',       type: 'wormhole', description: 'Points at world 4. Nothing has ever been built there, and the socket is still wired.', region: 'explore', worldId: 4, worldPortal: 'slide-right', position: [1120, -1520, 190],   color: '#60A5FA', size: 45, visible: 'always' },
       { id: 'explore-spiral',    label: 'DESCENT-DESCENT',  type: 'wormhole', description: 'Down to a room with a telephone in it.', region: 'explore', worldId: 9, worldPortal: 'vortex', position: [1260, -1620, 220],   color: '#6366F1', size: 40, visible: { visited: 1 } },
+      { id: 'explore-watchers',  label: 'READER-GRID',      type: 'station',  description: 'The same streets from the other direction — every camera in Boulder, listed as departures. None of them read plates.', region: 'explore', worldId: 8, worldPortal: 'slide-right', position: [1430, -1450, 150],  color: '#ffd666', size: 18, visible: 'always' },
     ]
   },
   {
@@ -128,7 +137,8 @@ export const REGIONS: RegionDef[] = [
     objects: [
       { id: 'forgotten-1', label: 'OBJECT-46', type: 'fragment', description: 'A piece of something. The rest of it is not on this map.', region: 'forgotten', position: [-2500, -1950, 450], color: '#64748B', size: 10, visible: 'always' },
       { id: 'forgotten-2', label: 'ANOMALY-104', type: 'anomaly', description: 'Nothing points here and it points nowhere. It is on the map because it is there.', region: 'forgotten', position: [-2300, -1650, 550], color: '#475569', size: 20, visible: 'always' },
-      { id: 'forgotten-3', label: 'SIGNAL-099', type: 'signal', description: 'Surfaces about ten seconds in, if you are still around.', region: 'forgotten', position: [-2400, -1800, 500], color: '#94A3B8', size: 8, visible: { time: 10000 } }
+      { id: 'forgotten-3', label: 'SIGNAL-099', type: 'signal', description: 'Surfaces about ten seconds in, if you are still around.', region: 'forgotten', position: [-2400, -1800, 500], color: '#94A3B8', size: 8, visible: { time: 10000 } },
+      { id: 'forgotten-frozen', label: 'STILL-ANSWERING', type: 'station', description: 'The cameras that still answer and have not moved in months. They are pointed at something; nobody is looking.', region: 'forgotten', worldId: 8, worldPortal: 'slide-right', position: [-2250, -1900, 470], color: '#ffd666', size: 12, visible: 'always' }
     ]
   }
 ]
@@ -182,6 +192,23 @@ interface UniverseStore {
   discoveredIds: string[]
   visitStartTime: number
   recentDiscovery: UniverseObject | null
+  /**
+   * What opening that object actually did to the map.
+   *
+   * Half the catalogue is gated on `visible: { visited: n }` — open enough
+   * things and more things appear. That has been true for months and the
+   * visitor was never told, which PLAN P3 names exactly: an unannounced
+   * consequence is indistinguishable from no consequence. Worse, the toast
+   * that fires on discovery printed the object's label and description while
+   * the inspect panel printed the same label and description four hundred
+   * pixels away, so the one piece of screen that could have reported the
+   * consequence was busy repeating the thing the visitor had just clicked.
+   *
+   * `surfaced` is how many objects became visible because of this one.
+   * `nextAt` is the discovery count the next reveal is waiting on, or null if
+   * nothing is left gated. Both are counted off the real catalogue.
+   */
+  recentEffect: { surfaced: number; nextAt: number | null } | null
   nullDescent: boolean
 
   flyTo: (pos: [number, number, number], lookAt?: [number, number, number]) => void
@@ -215,6 +242,7 @@ export const useUniverseStore = create<UniverseStore>((set, get) => ({
   discoveredIds: loadDiscovered(),
   visitStartTime: Date.now(),
   recentDiscovery: null,
+  recentEffect: null,
   nullDescent: false,
 
   flyTo: (pos, lookAt) => set({ cameraTarget: pos, lookTarget: lookAt ?? pos }),
@@ -240,13 +268,31 @@ export const useUniverseStore = create<UniverseStore>((set, get) => ({
     if (discoveredIds.includes(obj.id)) return
     const next = [...discoveredIds, obj.id]
     saveDiscovered(next)
-    set({ discoveredIds: next, recentDiscovery: obj })
-    setTimeout(() => set({ recentDiscovery: null }), 4000)
+
+    // Count the map before and after, so the number reported is the number
+    // that happened rather than a number that sounds right.
+    const all = getAllObjects()
+    const gated = all.filter(o => o.visible !== 'always' && 'visited' in o.visible)
+    const wasVisible = gated.filter(o => discoveredIds.length >= (o.visible as { visited: number }).visited).length
+    const nowVisible = gated.filter(o => next.length >= (o.visible as { visited: number }).visited).length
+    const stillGated = gated
+      .map(o => (o.visible as { visited: number }).visited)
+      .filter(threshold => threshold > next.length)
+
+    set({
+      discoveredIds: next,
+      recentDiscovery: obj,
+      recentEffect: {
+        surfaced: nowVisible - wasVisible,
+        nextAt: stillGated.length ? Math.min(...stillGated) : null,
+      },
+    })
+    setTimeout(() => set({ recentDiscovery: null, recentEffect: null }), 4000)
   },
 
   setMode: (mode) => set({ mode }),
 
-  clearDiscovery: () => set({ recentDiscovery: null }),
+  clearDiscovery: () => set({ recentDiscovery: null, recentEffect: null }),
 
   isVisible: (obj) => {
     if (obj.visible === 'always') return true

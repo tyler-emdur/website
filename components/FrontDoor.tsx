@@ -99,17 +99,12 @@ export default function FrontDoor({ onEnter, onDone }: { onEnter: () => void; on
           alignItems: 'center', justifyContent: 'center', background: '#000000',
         }}
       >
-        <button
-          onClick={enter}
-          style={{
-            position: 'fixed', top: 28, right: 32, background: 'none', border: 'none', cursor: 'pointer',
-            fontFamily: 'var(--font-mono)', fontSize: 11, letterSpacing: '0.1em',
-            color: 'rgba(255,255,255,0.25)', opacity: opening ? 0 : 1, transition: 'opacity 200ms ease',
-          }}
-        >
-          skip
-        </button>
-
+        {/* There was a `skip` here, top right, and it called `enter`. Nothing
+            on this screen takes time — the name, the city, the two links and
+            the button all render in the same frame — so it was not skipping
+            anything, and the door is shown once per session anyway. Two
+            controls doing one thing, on a screen whose whole brief is name,
+            city, GitHub, email, enter. */}
         <div style={{
           display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center',
           opacity: opening ? 0 : 1, transform: opening ? 'scale(0.94)' : 'scale(1)',

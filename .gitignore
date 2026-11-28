@@ -13,3 +13,6 @@ next-env.d.ts
 # raw personal GPS traces + intermediate street-coverage data — only the
 # aggregated public/street-coverage.json output is meant to be public
 data/street-coverage/
+
+# /brag renders (video + Hyperframes composition), not part of the site
+brag-output*/

@@ -6,6 +6,7 @@ import { useWorldStore } from '@/lib/world-store'
 import { getSlot, getSpecial, loadBasket, addToBasket, warehouseHours, type BasketEntry } from './aisle-data'
 import { useIsTouchDevice } from '@/lib/use-touch-device'
 import { useEnvironment } from '@/lib/environment'
+import { HINT_COLOR, HINT_SIZE } from '@/lib/legibility'
 
 const AisleCanvas = dynamic(() => import('./AisleCanvas'), { ssr: false })
 
@@ -356,14 +357,14 @@ export default function World14Aisle() {
           {isTouch ? (
             <>
               hold ▲ / ▼ &nbsp;—&nbsp; walk the aisle<br />
-              <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.4)' }}>
+              <span style={{ fontSize: HINT_SIZE, color: HINT_COLOR }}>
                 drag to look around · tap TAKE IT to grab an item
               </span>
             </>
           ) : (
             <>
               W / S · ↑ / ↓ · scroll &nbsp;—&nbsp; walk the aisle<br />
-              <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.4)' }}>
+              <span style={{ fontSize: HINT_SIZE, color: HINT_COLOR }}>
                 move the mouse to look · E — take an item<br />
                 hold SHIFT to look behind you
               </span>
