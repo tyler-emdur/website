@@ -60,7 +60,12 @@ async function sleep(ms) { return new Promise(r => setTimeout(r, ms)) }
 
 async function fetchAllActivities(token) {
   const all = []
-  for (let page = 1; page <= 8; page++) {
+  // Was 8. The account passed 888 activities, so eight pages of a hundred
+  // stopped one page short of the history and the `batch.length < 100` break
+  // below never got the chance to fire — the same ceiling, and the same way of
+  // hiding, as the one the live route had at six. Fourteen is measured
+  // headroom against 2026-11-27, not a guess.
+  for (let page = 1; page <= 14; page++) {
     const res = await fetch(`https://www.strava.com/api/v3/athlete/activities?per_page=100&page=${page}`, {
       headers: { Authorization: `Bearer ${token}` },
     })

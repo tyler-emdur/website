@@ -5,16 +5,27 @@ import HomeButton from './HomeButton'
 import { useWorldStore } from '@/lib/world-store'
 import { useEnvironment } from '@/lib/environment'
 import { HINT_COLOR } from '@/lib/legibility'
-import { LiveRadio, nearestStation, countryTag, type RadioStatus } from './garage/live-radio'
+import { LiveRadio, stationsOnHeading, countryTag, type RadioStatus } from './garage/live-radio'
 import type { RadioStation } from '@/app/api/radio/route'
 
 const GarageScene = dynamic(() => import('./garage/GarageScene'), { ssr: false })
 const NightDrive = dynamic(() => import('./garage/NightDrive'), { ssr: false })
 
-const FREQ_LO = 87.7
-const FREQ_HI = 108.0
+// The dial runs the whole compass. There is no band, because there was never
+// a band: what the needle picks is a direction out of the garage, and the
+// signals sit where their cities really are. See app/api/radio/route.ts for
+// why the frequency had to go.
+const SWEEP = 360
 
-// ── the analog slide-rule tuning dial ────────────────────────────────────────
+const CARDINALS: Record<number, string> = {
+  0: 'N', 45: 'NE', 90: 'E', 135: 'SE',
+  180: 'S', 225: 'SW', 270: 'W', 315: 'NW', 360: 'N',
+}
+
+/** Wrap any heading into 0–360 so the needle can be swept past either end. */
+const wrap = (b: number) => ((b % 360) + 360) % 360
+
+// ── the bearing dial ─────────────────────────────────────────────────────────
 function TuningDial({
   freq, stations, onTune, onGesture,
 }: {
@@ -31,10 +42,10 @@ function TuningDial({
     if (!el) return
     const r = el.getBoundingClientRect()
     const t = Math.max(0, Math.min(1, (clientX - r.left) / r.width))
-    onTune(Math.round((FREQ_LO + (FREQ_HI - FREQ_LO) * t) * 10) / 10)
+    onTune(Math.round(SWEEP * t * 10) / 10)
   }, [onTune])
 
-  const pct = (f: number) => ((f - FREQ_LO) / (FREQ_HI - FREQ_LO)) * 100
+  const pct = (b: number) => (wrap(b) / SWEEP) * 100
 
   return (
     <div
@@ -45,7 +56,7 @@ function TuningDial({
       }}
       onPointerMove={e => { if (dragging.current) setFromClientX(e.clientX) }}
       onPointerUp={e => { dragging.current = false; e.currentTarget.releasePointerCapture(e.pointerId) }}
-      onWheel={e => { onGesture(); onTune(Math.round((freq + (e.deltaY > 0 ? 0.1 : -0.1)) * 10) / 10) }}
+      onWheel={e => { onGesture(); onTune(wrap(freq + (e.deltaY > 0 ? 1 : -1))) }}
       style={{
         position: 'relative', height: 58, cursor: 'ew-resize',
         background: 'linear-gradient(180deg, #0c1a12 0%, #071009 100%)',
@@ -53,19 +64,19 @@ function TuningDial({
         boxShadow: 'inset 0 0 20px rgba(0,0,0,0.8)', touchAction: 'none', userSelect: 'none',
       }}
     >
-      {/* backlit slide-rule scale */}
-      {Array.from({ length: 41 }).map((_, i) => {
-        const f = FREQ_LO + (FREQ_HI - FREQ_LO) * (i / 40)
-        const major = i % 5 === 0
+      {/* a compass rose, unrolled flat — ticks every 10°, cardinals named */}
+      {Array.from({ length: 37 }).map((_, i) => {
+        const b = i * 10
+        const major = b % 45 === 0
         return (
           <div key={i} style={{
-            position: 'absolute', left: `${(i / 40) * 100}%`, top: 4,
+            position: 'absolute', left: `${(i / 36) * 100}%`, top: 4,
             width: 1, height: major ? 12 : 7, background: 'rgba(120,255,170,0.35)',
           }}>
             {major && (
-              <div style={{ position: 'absolute', top: 13, left: -8, width: 16, textAlign: 'center',
+              <div style={{ position: 'absolute', top: 13, left: -10, width: 20, textAlign: 'center',
                 fontFamily: '"Space Mono", monospace', fontSize: 6.5, color: 'rgba(120,255,170,0.4)' }}>
-                {f.toFixed(0)}
+                {CARDINALS[b]}
               </div>
             )}
           </div>
@@ -73,8 +84,8 @@ function TuningDial({
       })}
       {/* station call-marks on the dial */}
       {stations.map(s => (
-        <div key={s.id} title={s.name} style={{
-          position: 'absolute', left: `${pct(s.freq)}%`, bottom: 5, transform: 'translateX(-50%)',
+        <div key={s.id} title={`${s.city} · ${Math.round(s.bearing)}° · ${s.distanceMi.toLocaleString()} mi`} style={{
+          position: 'absolute', left: `${pct(s.bearing)}%`, bottom: 5, transform: 'translateX(-50%)',
           display: 'flex', flexDirection: 'column', alignItems: 'center', pointerEvents: 'none',
         }}>
           <div style={{
@@ -114,10 +125,17 @@ export default function World6Garage() {
   const [driving, setDriving] = useState(false)
   const [igniting, setIgniting] = useState(false)
   const [showGlobe, setShowGlobe] = useState(false)
+  // Which station on the current heading is selected. Reset whenever the
+  // heading changes to a different set of transmitters.
+  const [pickIdx, setPickIdx] = useState(0)
   const radioRef = useRef<LiveRadio | null>(null)
 
   // nearest station + how well it's tuned (for the display, independent of buffering)
-  const near = nearestStation(freq, stations)
+  // Everything in the antenna's lobe at this heading, loudest first, plus
+  // which of them the presets have settled on.
+  const heard = stationsOnHeading(freq, stations)
+  const pick = heard.list[Math.min(pickIdx, Math.max(0, heard.list.length - 1))] ?? null
+  const near = { station: pick, strength: heard.strength }
 
   const ensureRadio = useCallback(() => {
     if (!radioRef.current) {
@@ -144,7 +162,7 @@ export default function World6Garage() {
         setLoadingStations(false)
         radioRef.current?.setStations(list)
         // park the needle on the first station so there's something to catch immediately
-        if (list.length) setFreq(list[Math.floor(list.length / 2)].freq)
+        if (list.length) setFreq(list[Math.floor(list.length / 2)].bearing)
       })
       .catch(() => setLoadingStations(false))
     return () => { cancelled = true }
@@ -153,30 +171,45 @@ export default function World6Garage() {
   useEffect(() => () => { radioRef.current?.stop() }, [])
   useEffect(() => { const t = setTimeout(() => setShowIntro(false), 6000); return () => clearTimeout(t) }, [])
 
-  // radio follows the dial
-  useEffect(() => { radioRef.current?.tune(freq) }, [freq, stations])
+  // radio follows the dial, and the preset the dial's heading allows
+  useEffect(() => { radioRef.current?.tune(freq, pick) }, [freq, stations, pick])
+  // The key is the set of transmitters, not the bearing: nudging the needle a
+  // degree inside the Bay Area's lobe should not throw you off the channel you
+  // chose, but swinging round to London should.
+  const headingKey = heard.list.map(s => s.id).join('|')
+  useEffect(() => { setPickIdx(0) }, [headingKey])
+
   useEffect(() => { radioRef.current?.setMasterVolume(volume) }, [volume])
   useEffect(() => { radioRef.current?.setMuted(muted) }, [muted])
 
-  const tuneTo = useCallback((f: number) => setFreq(Math.max(FREQ_LO, Math.min(FREQ_HI, f))), [])
+  // A compass has no ends: sweeping past north comes round to north again,
+  // where the old band stopped dead at 108.0.
+  const tuneTo = useCallback((b: number) => setFreq(wrap(b)), [])
 
   const seekStation = useCallback((dir: number) => {
     ensureRadio()
     if (!stations.length) return
-    const sorted = [...stations].sort((a, b) => a.freq - b.freq)
+    // Walk the compass to the next city that has something on the air. The
+    // wrap is the point: seek west from Seattle and you come round through
+    // north to London rather than hitting the end of a band.
+    const sorted = [...stations].sort((a, b) => a.bearing - b.bearing)
     const next = dir > 0
-      ? sorted.find(s => s.freq > freq + 0.15) ?? sorted[0]
-      : [...sorted].reverse().find(s => s.freq < freq - 0.15) ?? sorted[sorted.length - 1]
-    setFreq(next.freq)
+      ? sorted.find(s => s.bearing > freq + 0.5) ?? sorted[0]
+      : [...sorted].reverse().find(s => s.bearing < freq - 0.5) ?? sorted[sorted.length - 1]
+    setFreq(next.bearing)
     findSecret('garage-tuned-the-world')
   }, [stations, freq, ensureRadio, findSecret])
 
   const selectFromGlobe = useCallback((s: RadioStation) => {
     ensureRadio()
-    setFreq(s.freq)
+    setFreq(s.bearing)
+    // Land on the station that was clicked, not merely on its heading — five
+    // SomaFM channels share one.
+    const onHeading = stationsOnHeading(s.bearing, stations).list
+    setPickIdx(Math.max(0, onHeading.findIndex(x => x.id === s.id)))
     setShowGlobe(false)
     findSecret('garage-radio-garden')
-  }, [ensureRadio, findSecret])
+  }, [ensureRadio, findSecret, stations])
 
   // keyboard: seek with ← →, volume with ↑ ↓ (parked only), Esc closes the globe
   useEffect(() => {
@@ -266,7 +299,7 @@ export default function World6Garage() {
           </div>
           {showIntro && (
             <div style={{ fontSize: 10, color: HINT_COLOR, marginTop: 8, maxWidth: 250, lineHeight: 1.7 }}>
-              drag the windshield to look around · tune the radio to real stations from around the world · turn the key to drive
+              drag the windshield to look around · the dial is a compass — sweep it to hear what is on the air in that direction · turn the key to drive
             </div>
           )}
         </div>
@@ -320,9 +353,11 @@ export default function World6Garage() {
               <div>
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
                   <span style={{ fontSize: 22, color: '#7dffb0', textShadow: '0 0 10px rgba(120,255,170,0.5)', letterSpacing: '0.02em' }}>
-                    {freq.toFixed(1)}
+                    {String(Math.round(freq)).padStart(3, '0')}°
                   </span>
-                  <span style={{ fontSize: 9, color: 'rgba(120,255,170,0.5)' }}>FM</span>
+                  <span style={{ fontSize: 9, color: 'rgba(120,255,170,0.5)' }}>
+                    {CARDINALS[Math.round(freq / 45) * 45 % 360] ?? 'BRG'}
+                  </span>
                   <span style={{
                     fontSize: 8, letterSpacing: '0.14em', padding: '1px 6px', borderRadius: 2,
                     color: status === 'live' ? '#0a0a0a' : 'rgba(255,179,71,0.85)',
@@ -333,8 +368,10 @@ export default function World6Garage() {
                   whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 260 }}>
                   {loadingStations ? 'acquiring stations…'
                     : stationName
-                      ? [countryTag(stationCountry), stationName, stationCity, stationGenre].filter(Boolean).join(' · ')
-                      : '— between stations —'}
+                      ? [countryTag(stationCountry), stationName, stationCity,
+                         stationObj ? `${stationObj.distanceMi.toLocaleString()} mi out` : null,
+                         stationGenre].filter(Boolean).join(' · ')
+                      : '— nothing on this heading —'}
                 </div>
               </div>
               {/* signal strength */}
@@ -351,6 +388,32 @@ export default function World6Garage() {
 
             {/* the dial */}
             <TuningDial freq={freq} stations={stations} onTune={tuneTo} onGesture={ensureRadio} />
+
+            {/* Presets — what else is transmitting from this direction. A car
+                head unit has exactly this row, and here it is doing the job
+                the hardware implies: the dial steers, the buttons choose. It
+                only appears when the heading actually holds more than one. */}
+            {heard.list.length > 1 && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginTop: 8, flexWrap: 'wrap' }}>
+                <span style={{ fontSize: 7, letterSpacing: '0.18em', color: 'rgba(255,179,71,0.5)', marginRight: 2 }}>
+                  {heard.list.length} ON THIS HEADING
+                </span>
+                {heard.list.map((s, i) => (
+                  <button
+                    key={s.id}
+                    onClick={() => { ensureRadio(); setPickIdx(i); findSecret('garage-tuned-the-world') }}
+                    title={`${s.name} · ${s.city}`}
+                    style={{
+                      width: 20, height: 18, cursor: 'pointer',
+                      fontFamily: '"Space Mono", monospace', fontSize: 9,
+                      background: i === pickIdx ? 'rgba(255,179,71,0.85)' : 'rgba(255,255,255,0.05)',
+                      color: i === pickIdx ? '#120d06' : 'rgba(255,236,205,0.6)',
+                      border: '1px solid rgba(255,179,71,0.3)', borderRadius: 2,
+                    }}
+                  >{i + 1}</button>
+                ))}
+              </div>
+            )}
 
             {/* controls row */}
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10 }}>

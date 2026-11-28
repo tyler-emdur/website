@@ -12,8 +12,25 @@ import { NextResponse } from 'next/server'
 // http streams are blocked as mixed content) and a browser-playable codec
 // (MP3 / AAC). Every URL below was verified against both.
 //
-// The dial is an FM band; each station is pinned to a pseudo-frequency spread
-// across 87.7–108.0, and everything between stations is static (client-side).
+// The dial is a *bearing*, not a band.
+//
+// It used to be an FM band: twenty stations spread across 87.7–108.0 by array
+// index, `freq: lo + (hi - lo) * (i / n)`, with a comment admitting it —
+// "frequency is just where it lands." That number was invented twice over.
+// None of these are FM stations; SomaFM and FIP are internet streams with no
+// broadcast frequency at all, and even if they had one it would not be on a
+// receiver in Boulder. It was a decorative number dressed as an instrument
+// reading, which is the one thing this site is not allowed to print.
+//
+// It also fought the idea. The point of this world is that the signals come
+// from *places* — the globe was already built on real city coordinates — and a
+// frequency dial flattens a planet into a line and then orders it by nothing.
+//
+// So the axis is the compass. Every station's position on the dial is the true
+// great-circle bearing from the garage to the city it broadcasts from, and the
+// reach is the great-circle distance. Both are facts about the Earth; neither
+// can drift. Sweeping the dial aims the antenna, and what comes out of the
+// noise is whatever is really in that direction.
 
 export interface RadioStation {
   id: string
@@ -25,12 +42,15 @@ export interface RadioStation {
   url: string
   codec: string
   bitrate: number
-  freq: number           // pinned dial position, MHz
+  /** True great-circle bearing from the garage to this city, degrees from north. */
+  bearing: number
+  /** Great-circle distance from the garage, statute miles. */
+  distanceMi: number
   lat: number            // real city latitude, for the globe
   lon: number
 }
 
-type Curated = Omit<RadioStation, 'freq'>
+type Curated = Omit<RadioStation, 'bearing' | 'distanceMi'>
 
 // ── the lineup ────────────────────────────────────────────────────────────────
 // Ordered as a journey down the dial: West-coast underground → US freeform →
@@ -168,18 +188,41 @@ const LINEUP: Curated[] = [
   },
 ]
 
-// Spread the lineup across the FM band in listed order, snapping to the 0.1 grid
-// a real dial uses. Order is the journey; frequency is just where it lands.
-function assignFrequencies(list: Curated[]): RadioStation[] {
-  const lo = 87.9, hi = 107.7
-  const n = Math.max(1, list.length - 1)
-  return list.map((s, i) => ({
+// The garage is in Boulder, at the same point every other world measures from
+// — `BOULDER` in lib/environment.ts, the origin the hub calls TE-∅.
+const GARAGE_LAT = 40.015
+const GARAGE_LON = -105.2705
+const R_MI = 3958.8
+const rad = (d: number) => (d * Math.PI) / 180
+const deg = (r: number) => (r * 180) / Math.PI
+
+/** Initial great-circle bearing, degrees clockwise from true north. */
+function bearingFrom(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const dLon = rad(lon2 - lon1)
+  const y = Math.sin(dLon) * Math.cos(rad(lat2))
+  const x = Math.cos(rad(lat1)) * Math.sin(rad(lat2))
+    - Math.sin(rad(lat1)) * Math.cos(rad(lat2)) * Math.cos(dLon)
+  return (deg(Math.atan2(y, x)) + 360) % 360
+}
+
+function distanceMiFrom(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const dLat = rad(lat2 - lat1), dLon = rad(lon2 - lon1)
+  const a = Math.sin(dLat / 2) ** 2
+    + Math.cos(rad(lat1)) * Math.cos(rad(lat2)) * Math.sin(dLon / 2) ** 2
+  return R_MI * 2 * Math.asin(Math.sqrt(a))
+}
+
+// Where each station sits on the dial is now a property of the Earth rather
+// than of this array's order: move a station in the list and nothing moves.
+function locate(list: Curated[]): RadioStation[] {
+  return list.map(s => ({
     ...s,
-    freq: Math.round((lo + (hi - lo) * (i / n)) * 10) / 10,
+    bearing: Math.round(bearingFrom(GARAGE_LAT, GARAGE_LON, s.lat, s.lon) * 10) / 10,
+    distanceMi: Math.round(distanceMiFrom(GARAGE_LAT, GARAGE_LON, s.lat, s.lon)),
   }))
 }
 
-const STATIONS = assignFrequencies(LINEUP)
+const STATIONS = locate(LINEUP)
 
 export async function GET() {
   return NextResponse.json({ stations: STATIONS })

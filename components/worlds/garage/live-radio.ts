@@ -3,13 +3,31 @@
 // stations is a synthesized static bed on the WebAudio graph. As the dial nears
 // a station the stream fades up and the static fades down, so sweeping the knob
 // feels like catching signals out of the noise — not flipping a playlist.
+//
+// "Near" means near in *bearing*: the dial aims an antenna across the compass
+// and the lineup sits at the true headings of the cities it comes from.
 
 import type { RadioStation } from '@/app/api/radio/route'
 
 export type RadioStatus = 'off' | 'static' | 'tuning' | 'live'
 
-const CATCH = 0.55        // MHz: within this of a station, you start hearing it
-const LOCK = 0.18         // MHz: within this, it's a clean lock (no static)
+// The dial is a bearing now, so the catch is a beam width: how far off the
+// heading a signal can be and still come out of the noise. These are the
+// degrees of a directional antenna's lobe rather than the kilohertz of a
+// tuner's bandwidth, but the shape of the thing — a soft edge you drift in
+// and out of — is the same, which is why this fade model survived the change.
+const CATCH = 9          // degrees off-bearing: you start to hear it
+const LOCK = 3           // degrees off-bearing: clean lock, no static
+
+/** Shortest angular distance between two bearings, 0–180. */
+export function angleDelta(a: number, b: number): number {
+  // `|((a - b) mod 360 + 540) mod 360 - 180|` is already the shortest
+  // distance. An earlier version subtracted it from 180 as well, which
+  // inverted the whole dial: two stations a fifth of a degree apart read as
+  // 179.8° apart, every heading reported silence, and the needle sat on top
+  // of London saying "nothing on this heading".
+  return Math.abs(((a - b) % 360 + 540) % 360 - 180)
+}
 
 function closeness(delta: number): number {
   const d = Math.abs(delta)
@@ -20,15 +38,49 @@ function closeness(delta: number): number {
   return t * t * (3 - 2 * t)
 }
 
-export function nearestStation(freq: number, stations: RadioStation[]): { station: RadioStation | null; strength: number } {
-  let best: RadioStation | null = null
-  let bestDelta = Infinity
-  for (const s of stations) {
-    const d = Math.abs(s.freq - freq)
-    if (d < bestDelta) { bestDelta = d; best = s }
+// Distance costs you something, because it does. A London signal arriving in a
+// Boulder garage is a stranger proposition than one from Denver, and the dial
+// should feel that — but it must never cost so much that a real station can't
+// be held, so this floors at 0.55 and the farthest thing on the lineup (Paris,
+// 4,880 miles) still locks.
+const REACH_MI = 6000
+export function reachFactor(distanceMi: number): number {
+  return 1 - 0.45 * Math.min(1, distanceMi / REACH_MI)
+}
+
+/**
+ * Everything the antenna can hear on this heading, loudest first.
+ *
+ * A bearing does not pick a station, it picks a *direction*, and a direction
+ * can hold more than one transmitter: eight of these twenty sit inside the
+ * 1.3 degrees that separate London from Paris as seen from Boulder, and five
+ * SomaFM channels share one roof in San Francisco. A single-answer tuner made
+ * fourteen of the twenty unreachable.
+ *
+ * Which is also how the thing this world is doing actually works — you steer
+ * to a place, then choose from what that place is broadcasting. The dial finds
+ * the heading; the preset buttons pick off it.
+ */
+export function stationsOnHeading(bearing: number, stations: RadioStation[]): { list: RadioStation[]; strength: number } {
+  const hits = stations
+    .map(s => ({ s, strength: closeness(angleDelta(s.bearing, bearing)) * reachFactor(s.distanceMi) }))
+    .filter(h => h.strength > 0)
+  // Ordered by how far out the transmitter is, nearest first, then by name.
+  // Sorting by off-bearing instead was the obvious thing and it was wrong:
+  // the order then depended on exactly where the needle sat, so nudging it
+  // one degree inside the same lobe renumbered the preset buttons under the
+  // visitor's hand. Distance is a property of the station, so preset 3 on a
+  // heading is always preset 3.
+  hits.sort((a, b) => a.s.distanceMi - b.s.distanceMi || a.s.name.localeCompare(b.s.name))
+  return {
+    list: hits.map(h => h.s),
+    strength: hits.reduce((m, h) => Math.max(m, h.strength), 0),
   }
-  if (!best) return { station: null, strength: 0 }
-  return { station: best, strength: closeness(best.freq - freq) }
+}
+
+export function nearestStation(bearing: number, stations: RadioStation[]): { station: RadioStation | null; strength: number } {
+  const { list, strength } = stationsOnHeading(bearing, stations)
+  return { station: list[0] ?? null, strength }
 }
 
 export class LiveRadio {
@@ -40,7 +92,9 @@ export class LiveRadio {
   private stations: RadioStation[] = []
   private activeId: string | null = null
   private masterVol = 0.75
-  private lastFreq = 98
+  // 266° is west — the Bay Area, which is where the needle parks.
+  private lastFreq = 266
+  private lastPickId: string | null = null
   private running = false
   private muted = false
   private lastStatus: RadioStatus | null = null
@@ -99,7 +153,7 @@ export class LiveRadio {
     this.masterVol = Math.max(0, Math.min(1, v))
     if (this.master && this.ctx) this.master.gain.value = this.muted ? 0 : 1
     // re-apply to whatever is currently playing so the slider takes effect immediately
-    this.tune(this.lastFreq)
+    this.tune(this.lastFreq, this.stations.find(s => s.id === this.lastPickId) ?? null)
   }
 
   setMuted(m: boolean) {
@@ -109,11 +163,21 @@ export class LiveRadio {
     this.emit()
   }
 
-  // Called continuously as the dial moves.
-  tune(freq: number) {
+  /**
+   * Called continuously as the dial moves. `freq` is a compass bearing.
+   *
+   * `pick` is which of the stations on that heading the dashboard has
+   * selected. Without it the radio would always play the one nearest the
+   * needle, and the preset buttons would change the display and nothing else.
+   */
+  tune(freq: number, pick?: RadioStation | null) {
     this.lastFreq = freq
+    this.lastPickId = pick?.id ?? null
     if (!this.ctx || !this.staticGain || !this.audio) return
-    const { station, strength } = nearestStation(freq, this.stations)
+    const heard = stationsOnHeading(freq, this.stations)
+    const chosen = pick && heard.list.some(s => s.id === pick.id) ? pick : heard.list[0] ?? null
+    const station = chosen
+    const strength = heard.strength
     const t = this.ctx.currentTime
 
     // static is loudest between stations, silent on a clean lock

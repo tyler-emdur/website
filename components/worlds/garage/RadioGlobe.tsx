@@ -109,12 +109,12 @@ function StationPoint({
   useFrame(({ clock }) => {
     const t = clock.elapsedTime
     if (dotRef.current) {
-      const pulse = active ? 1 + Math.sin(t * 4) * 0.28 : 1 + Math.sin(t * 2 + station.freq) * 0.1
+      const pulse = active ? 1 + Math.sin(t * 4) * 0.28 : 1 + Math.sin(t * 2 + station.lon) * 0.1
       dotRef.current.scale.setScalar((hover ? 1.8 : 1) * pulse)
     }
     if (beamRef.current) {
       const mat = beamRef.current.material as THREE.MeshBasicMaterial
-      mat.opacity = (active ? 0.55 : hover ? 0.4 : 0.16) * (0.8 + Math.sin(t * 3 + station.freq) * 0.2)
+      mat.opacity = (active ? 0.55 : hover ? 0.4 : 0.16) * (0.8 + Math.sin(t * 3 + station.lon) * 0.2)
     }
   })
 
@@ -152,7 +152,7 @@ function StationPoint({
             borderRadius: 3, padding: '3px 8px', lineHeight: 1.5,
           }}>
             <div>{[countryTag(station.country), station.name].filter(Boolean).join(' · ')}</div>
-            <div style={{ fontSize: 8, opacity: 0.6 }}>{station.city} · {station.freq.toFixed(1)}</div>
+            <div style={{ fontSize: 8, opacity: 0.6 }}>{station.city} · {Math.round(station.bearing)}° · {station.distanceMi.toLocaleString()} mi</div>
           </div>
         </Html>
       )}

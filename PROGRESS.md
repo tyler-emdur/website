@@ -1615,3 +1615,94 @@ posted sign, changes the PA line to *"the doors locked behind you. you are
 welcome to keep shopping"*, and passes `afterHours` into the canvas. Contact,
 the Machine's new taskbar exit, the Directory and the Surface strip all
 verified live.
+
+---
+
+## 2026-11-28 — The street coverage is current, and the garage dial stops being a lie
+
+Objective:
+Tyler, two things: re-pull street coverage from Strava, and fix the garage —
+"the mechanics dont work for radio garden concept."
+
+**Street coverage, re-pulled.** The bake was from 2026-07-17 and the fetcher
+had the same ceiling the live route did: `page <= 8`, so the `batch.length <
+100` break never fired and the pipeline stopped one page short of the history.
+Raised to 14, fetched the 95 missing traces (2026-07-18 → 2026-11-24, all 95,
+zero without GPS), recomputed over 566 traces:
+
+```
+            was                     is
+streets     318.2 / 504 mi  63.1%   335.4 / 504 mi  66.6%
+paths       255.3 / 358.7   71.2%   264.9 / 358.7   73.9%
+combined    573.5 / 862.7   66.5%   600.4 / 862.7   69.6%
+```
+
+**The garage dial was an invented number, and Tyler was right about why it
+felt wrong.** `assignFrequencies` spread twenty stations across 87.7–108.0 by
+array index — `freq: lo + (hi - lo) * (i / n)` — under a comment admitting it:
+*"frequency is just where it lands."* Invented twice over, because none of
+these are FM stations. SomaFM and FIP are internet streams with no broadcast
+frequency at all, and if they had one it would not be on a receiver in
+Boulder. A decorative number dressed as an instrument reading.
+
+It also fought the concept. This world's whole premise is that signals come
+from *places* — the globe was already built on real city coordinates — and a
+frequency dial flattens a planet into a line and then orders it by nothing.
+Two mechanics in one world, contradicting each other, with the honest one
+hidden behind a button.
+
+**The dial is a compass now.** Every station sits at the true great-circle
+bearing from the garage to the city it broadcasts from, and carries the
+great-circle distance. Both are facts about the Earth; neither can drift, and
+moving a station in the array moves nothing. `GB · NTS 1 · London · 4,681 mi
+out`. The band's catch-and-lock fade survived the change untouched — a
+directional antenna's lobe has the same soft edge a tuner's bandwidth does —
+it just measures degrees now.
+
+**And then the two-stage mechanic, which is the part that makes it work.**
+Eight of the twenty sit inside the 1.3° separating London from Paris as seen
+from Boulder, and five SomaFM channels share one roof in San Francisco. A
+single-answer tuner left **fourteen of twenty unreachable**. But that is also
+how the thing this world is imitating actually works: you steer to a place,
+then choose from what that place is broadcasting. The dial finds the heading;
+a row of preset buttons picks off it. Six headings, and all twenty reachable.
+
+Verification:
+Bearings and distances computed independently and checked against the lineup
+before shipping. `angleDelta` unit-tested across seven cases including the
+wrap at north. Dial, presets and SEEK driven in a real window: preset 5 moved
+London → `FR · Radio Nova · Paris · 4,879 mi out` and the transport went to
+TUNING…; SEEK stepped 040° → 042° and reached ON AIR on a live stream. Swept
+the whole compass in half-degree steps and asserted every station is
+reachable from some heading (20/20) and that the preset list does not
+renumber when the needle moves inside a lobe. `tsc` clean, `next build`
+18/18.
+
+Discovered:
+1. **I wrote the angle-difference formula with one term too many.**
+   `|((a-b) mod 360 + 540) mod 360 - 180|` is already the shortest distance; I
+   subtracted it from 180 as well. Two stations a fifth of a degree apart read
+   as 179.8° apart, every heading reported silence, and the needle sat on top
+   of London saying "nothing on this heading". It typechecked, built, and
+   rendered a convincing dial. Seven lines of unit test afterwards, which
+   should have come first.
+2. **The obvious sort was the wrong sort.** Ordering a heading's stations by
+   off-bearing makes their order depend on exactly where the needle sits, so
+   nudging it one degree inside the same lobe renumbered the preset buttons
+   under the visitor's hand. Distance is a property of the station, so preset
+   3 stays preset 3.
+3. **A ceiling hides the same way twice.** `page <= 8` in the coverage fetcher
+   was the identical bug to `MAX_PAGES = 6` in the live route, in a different
+   file, found only because the first one taught me the shape. Grep for the
+   pattern, not the number.
+
+Next:
+The garage still reads only `env.clock` and `env.meridiem` — the dial is
+honest now but the light is not: `env.daylight`, `env.isDark` and `env.phase`
+are unread, so it is midnight at midday. R3F, so it needs a real window.
+
+Risk:
+Medium, and it is the garage. The world's primary control changed shape. The
+audio engine, the globe and the drive are untouched below the tuning axis, and
+every path was walked in a real window — but the 3D scene is R3F, so the
+lighting around the dashboard is unverified from here as always.
